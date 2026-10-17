@@ -1,14 +1,22 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { useToast } from '@/components/ui/use-toast'
-import { Calendar, Clock, DollarSign, Users, AlertCircle, CheckCircle2 } from 'lucide-react'
+import { Calendar, Clock, Users, AlertCircle, Wallet } from 'lucide-react'
 import axios from 'axios'
 import { format } from 'date-fns'
+import JoinClassButton from '@/components/JoinClassButton'
+import { SetupProgress, SetupItem } from '@/components/motion/SetupProgress'
+import { SkeletonRows } from '@/components/motion/Skeleton'
+import { api } from '@/lib/api'
+import { formatMoney } from '@/lib/money'
+import { earningsByMonth, WalletSummary } from '@/lib/earnings'
+import { formatTime, ymdLocal } from '@/lib/time'
+import { cn } from '@/lib/utils'
 
 interface TeacherProfile {
   id: number
@@ -16,6 +24,9 @@ interface TeacherProfile {
   last_name: string
   status: 'pending' | 'interviewed' | 'approved' | 'rejected'
   email: string
+  lesson_price?: string | number | null
+  currency?: string
+  stripe_payouts_enabled?: boolean
 }
 
 interface Class {
@@ -25,16 +36,10 @@ interface Class {
   subject: string
   start_time: string
   end_time: string
-  status: 'scheduled' | 'completed' | 'cancelled'
+  status: 'scheduled' | 'confirmed' | 'completed' | 'cancelled'
   price_per_lesson: number
-}
-
-interface Earnings {
-  month: string
-  lesson_count: number
-  total_earned: string
-  paid_amount: string
-  pending_amount: string
+  currency: string
+  delivery_mode?: 'online' | 'in_person'
 }
 
 export default function TeacherDashboard() {
@@ -42,8 +47,9 @@ export default function TeacherDashboard() {
   const { toast } = useToast()
   const [profile, setProfile] = useState<TeacherProfile | null>(null)
   const [upcomingClasses, setUpcomingClasses] = useState<Class[]>([])
-  const [recentEarnings, setRecentEarnings] = useState<Earnings[]>([])
+  const [wallet, setWallet] = useState<WalletSummary | null>(null)
   const [isLoading, setIsLoading] = useState(true)
+  const [setup, setSetup] = useState<SetupItem[] | null>(null)
 
   useEffect(() => {
     fetchDashboardData()
@@ -70,17 +76,34 @@ export default function TeacherDashboard() {
 
       // Fetch upcoming classes
       const classesResponse = await axios.get(
-        `${process.env.NEXT_PUBLIC_API_URL}/api/teachers/classes?status=scheduled`,
+        `${process.env.NEXT_PUBLIC_API_URL}/api/teachers/classes?status=confirmed`,
         config
       )
-      setUpcomingClasses(classesResponse.data.slice(0, 5)) // Get only the next 5 classes
+      // The API lists newest first: show the next 5 lessons, soonest first
+      const now = Date.now()
+      setUpcomingClasses(
+        (classesResponse.data as Class[])
+          .filter(c => new Date(c.end_time).getTime() > now)
+          .sort((a, b) => new Date(a.start_time).getTime() - new Date(b.start_time).getTime())
+          .slice(0, 5)
+      )
 
-      // Fetch earnings
-      const earningsResponse = await axios.get(
-        `${process.env.NEXT_PUBLIC_API_URL}/api/teachers/earnings`,
-        config
-      )
-      setRecentEarnings(earningsResponse.data.slice(0, 3)) // Get last 3 months
+      // Earnings, per currency (the wallet never mixes currencies)
+      const wallet = await api.get<WalletSummary>('/api/teachers/wallet').catch(() => null)
+      setWallet(wallet)
+
+      // Setup checklist for approved teachers: price, hours, payout details
+      if (profileResponse.data.status === 'approved') {
+        const hours = await api.get<{ usingDefault: boolean }>('/api/teachers/availability').catch(() => null)
+        setSetup([
+          { label: 'Set your lesson price', description: 'What parents pay per lesson', href: '/teacher/payouts',
+            done: Boolean(Number(profileResponse.data.lesson_price)) },
+          { label: 'Set your hours', description: 'When parents can book you, in your time zone', href: '/teacher/availability',
+            done: hours ? !hours.usingDefault : false },
+          { label: 'Add payout details', description: 'Where we send your earnings', href: '/teacher/payouts',
+            done: Boolean(wallet?.hasBankDetails || profileResponse.data.stripe_payouts_enabled) }
+        ])
+      }
 
       setIsLoading(false)
     } catch (error: any) {
@@ -101,13 +124,13 @@ export default function TeacherDashboard() {
   const getStatusBadge = (status: TeacherProfile['status']) => {
     switch (status) {
       case 'approved':
-        return <Badge className="bg-green-500">Approved</Badge>
+        return <Badge variant="success">Approved · taking bookings</Badge>
       case 'pending':
-        return <Badge className="bg-yellow-500">Pending Verification</Badge>
+        return <Badge variant="warning">Under review</Badge>
       case 'interviewed':
-        return <Badge className="bg-blue-500">Interview Complete</Badge>
+        return <Badge variant="info">Interview done</Badge>
       case 'rejected':
-        return <Badge variant="destructive">Rejected</Badge>
+        return <Badge variant="destructive">Not approved</Badge>
       default:
         return <Badge>{status}</Badge>
     }
@@ -115,185 +138,193 @@ export default function TeacherDashboard() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
+      <div className="page">
+        <div className="skeleton mb-3 h-10 w-72 rounded-lg" />
+        <div className="skeleton mb-10 h-5 w-96 max-w-full rounded-md" />
+        <div className="skeleton mb-10 h-32 rounded-2xl" />
+        <SkeletonRows rows={4} />
       </div>
     )
   }
 
+  const currency = wallet?.currency || profile?.currency || 'USD'
+  const months = earningsByMonth(wallet?.earnings || [], currency)
+  const recentEarnings = months.slice(0, 3) // last 3 months
+  const thisMonth = months.find(([ym]) => ym === ymdLocal().slice(0, 7))?.[1]
+  const t = wallet?.totals
+  const stats = [
+    { label: 'Lessons this month', value: String(thisMonth?.lessons || 0) },
+    { label: 'Earned this month', value: formatMoney(thisMonth ? thisMonth.paid + thisMonth.pending : 0, currency) },
+    { label: 'Waiting to be paid out', value: formatMoney(t ? Number(t.held) + Number(t.available) + Number(t.in_payout) : 0, currency) },
+  ]
+
   return (
-    <div className="min-h-screen bg-gray-50">
-      <div className="container mx-auto px-4 py-8">
-        <div className="flex justify-between items-center mb-8">
-          <h1 className="text-3xl font-bold">Teacher Dashboard</h1>
+    <div className="page">
+      <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+        <div>
+          <p className="eyebrow">Teacher</p>
+          <h1 className="page-title mt-2">
+            {profile?.first_name ? `Assalamu alaikum, ${profile.first_name}` : 'Your teaching'}
+          </h1>
+          <p className="page-subtitle">Your next lessons, this month&rsquo;s earnings and anything that needs you.</p>
+        </div>
+        <div className="flex items-center gap-3">
           {profile && getStatusBadge(profile.status)}
         </div>
-
-        {/* Status Alert */}
-        {profile?.status === 'pending' && (
-          <Card className="mb-8 border-yellow-200 bg-yellow-50">
-            <CardContent className="pt-6">
-              <div className="flex items-center">
-                <AlertCircle className="h-5 w-5 text-yellow-600 mr-2" />
-                <div>
-                  <h3 className="font-medium text-yellow-800">Profile Under Review</h3>
-                  <p className="text-yellow-700">Your profile is being reviewed by our team. You'll be notified once approved.</p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
-        {profile?.status === 'approved' && (
-          <Card className="mb-8 border-green-200 bg-green-50">
-            <CardContent className="pt-6">
-              <div className="flex items-center">
-                <CheckCircle2 className="h-5 w-5 text-green-600 mr-2" />
-                <div>
-                  <h3 className="font-medium text-green-800">Profile Approved</h3>
-                  <p className="text-green-700">You're all set to start teaching! Students can now book classes with you.</p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-          {/* Quick Stats */}
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-gray-500">This Month's Classes</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">
-                {recentEarnings[0]?.lesson_count || 0}
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-gray-500">This Month's Earnings</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">
-                R{parseFloat(recentEarnings[0]?.total_earned || '0').toFixed(2)}
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-gray-500">Pending Payment</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">
-                R{parseFloat(recentEarnings[0]?.pending_amount || '0').toFixed(2)}
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* Upcoming Classes */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center">
-                <Calendar className="mr-2 h-5 w-5" />
-                Upcoming Classes
-              </CardTitle>
-              <CardDescription>Your next scheduled lessons</CardDescription>
-            </CardHeader>
-            <CardContent>
-              {upcomingClasses.length === 0 ? (
-                <p className="text-gray-500">No upcoming classes scheduled</p>
-              ) : (
-                <div className="space-y-4">
-                  {upcomingClasses.map((classItem) => (
-                    <div key={classItem.id} className="flex items-center justify-between border-b pb-4 last:border-0">
-                      <div>
-                        <h4 className="font-medium">
-                          {classItem.student_first_name} {classItem.student_last_name}
-                        </h4>
-                        <p className="text-sm text-gray-500">{classItem.subject}</p>
-                        <div className="flex items-center text-sm text-gray-500 mt-1">
-                          <Clock className="h-4 w-4 mr-1" />
-                          {format(new Date(classItem.start_time), 'MMM d, yyyy h:mm a')}
-                        </div>
-                      </div>
-                      <div className="text-right">
-                        <p className="font-medium">R{classItem.price_per_lesson}</p>
-                        <Badge variant="outline">{classItem.status}</Badge>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* Recent Earnings */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center">
-                <DollarSign className="mr-2 h-5 w-5" />
-                Recent Earnings
-              </CardTitle>
-              <CardDescription>Your earnings for the past months</CardDescription>
-            </CardHeader>
-            <CardContent>
-              {recentEarnings.length === 0 ? (
-                <p className="text-gray-500">No earnings data available</p>
-              ) : (
-                <div className="space-y-4">
-                  {recentEarnings.map((earning) => (
-                    <div key={earning.month} className="border-b pb-4 last:border-0">
-                      <div className="flex justify-between items-center mb-2">
-                        <h4 className="font-medium">
-                          {format(new Date(earning.month), 'MMMM yyyy')}
-                        </h4>
-                        <span className="text-sm text-gray-500">
-                          {earning.lesson_count} lessons
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-3 gap-4 text-sm">
-                        <div>
-                          <p className="text-gray-500">Total</p>
-                          <p className="font-medium">R{parseFloat(earning.total_earned).toFixed(2)}</p>
-                        </div>
-                        <div>
-                          <p className="text-gray-500">Paid</p>
-                          <p className="font-medium text-green-600">R{parseFloat(earning.paid_amount).toFixed(2)}</p>
-                        </div>
-                        <div>
-                          <p className="text-gray-500">Pending</p>
-                          <p className="font-medium text-yellow-600">R{parseFloat(earning.pending_amount).toFixed(2)}</p>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Action Buttons */}
-        <div className="mt-8 flex gap-4">
-          <Button onClick={() => router.push('/teacher/profile')}>
-            <Users className="mr-2 h-4 w-4" />
-            Edit Profile
-          </Button>
-          <Button variant="outline" onClick={() => router.push('/teacher/classes')}>
-            <Calendar className="mr-2 h-4 w-4" />
-            View All Classes
-          </Button>
-          <Button variant="outline" onClick={() => router.push('/teacher/earnings')}>
-            <DollarSign className="mr-2 h-4 w-4" />
-            View All Earnings
-          </Button>
-        </div>
       </div>
+
+      {profile?.status === 'pending' && (
+        <div className="mt-8 flex gap-4 rounded-2xl border border-warning/20 bg-warning-soft p-5">
+          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-warning" />
+          <div>
+            <h2 className="font-sans text-base font-semibold tracking-normal">We&rsquo;re reviewing your application</h2>
+            <p className="mt-1 text-[15px] text-foreground/75">
+              Our team checks your documents and will invite you to a short interview. We&rsquo;ll email you as soon as
+              you&rsquo;re approved to take bookings.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {setup && setup.some(item => !item.done) && (
+        <div className="mt-8 animate-rise-in">
+          <SetupProgress title="Get ready for your first booking" items={setup} />
+        </div>
+      )}
+
+      {/* Balance strip */}
+      <dl className="mt-8 grid overflow-hidden rounded-2xl border bg-card shadow-card sm:grid-cols-3 sm:divide-x">
+        {stats.map((stat, i) => (
+          <div key={stat.label} className={i > 0 ? 'border-t p-6 sm:border-t-0' : 'p-6'}>
+            <dt className="text-sm text-muted-foreground">{stat.label}</dt>
+            <dd className="num mt-2 font-display text-3xl font-medium tracking-display">{stat.value}</dd>
+          </div>
+        ))}
+      </dl>
+
+      <div className="mt-10 grid gap-10 lg:grid-cols-[1.5fr_1fr]">
+        {/* Upcoming lessons */}
+        <section>
+          <div className="flex items-baseline justify-between">
+            <h2 className="text-2xl font-medium">Upcoming lessons</h2>
+            <Link href="/teacher/classes" className="text-sm font-medium text-primary hover:underline">
+              All lessons
+            </Link>
+          </div>
+          {upcomingClasses.length === 0 ? (
+            <div className="mt-4 rounded-2xl border border-dashed bg-card/50 px-6 py-12 text-center">
+              <Calendar className="mx-auto h-6 w-6 text-muted-foreground" />
+              <p className="mt-3 font-medium">No lessons booked yet</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Parents book into your open hours. Make sure they&rsquo;re up to date.
+              </p>
+              <Button asChild variant="outline" size="sm" className="mt-5">
+                <Link href="/teacher/availability">Check my hours</Link>
+              </Button>
+            </div>
+          ) : (
+            <ul className="mt-4 divide-y overflow-hidden rounded-2xl border bg-card shadow-card">
+              {upcomingClasses.map((classItem) => (
+                <li key={classItem.id} className="flex items-center gap-4 p-4 sm:p-5">
+                  <DateBlock iso={classItem.start_time} />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-medium">
+                      {classItem.student_first_name} {classItem.student_last_name}
+                    </p>
+                    <p className="num mt-0.5 flex flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground">
+                      <span>{classItem.subject}</span>
+                      <span aria-hidden>·</span>
+                      <span className="inline-flex items-center gap-1">
+                        <Clock className="h-3.5 w-3.5 shrink-0" />
+                        {formatTime(classItem.start_time)}
+                      </span>
+                    </p>
+                    <div className="mt-2 sm:hidden">
+                      <JoinClassButton classItem={classItem} />
+                    </div>
+                  </div>
+                  <div className="flex flex-col items-end gap-1.5 self-start text-right sm:self-center">
+                    <p className="num text-sm font-medium">{formatMoney(classItem.price_per_lesson, classItem.currency)}</p>
+                    <div className="hidden sm:block">
+                      <JoinClassButton classItem={classItem} />
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        {/* Recent months */}
+        <section>
+          <div className="flex items-baseline justify-between">
+            <h2 className="text-2xl font-medium">Recent months</h2>
+            <Link href="/teacher/earnings" className="text-sm font-medium text-primary hover:underline">
+              Earnings
+            </Link>
+          </div>
+          {recentEarnings.length === 0 ? (
+            <p className="mt-4 rounded-2xl border border-dashed bg-card/50 px-6 py-10 text-center text-sm text-muted-foreground">
+              Your earnings show here after your first completed lesson.
+            </p>
+          ) : (
+            <ul className="mt-4 divide-y overflow-hidden rounded-2xl border bg-card shadow-card">
+              {recentEarnings.map(([ym, earning]) => (
+                <li key={ym} className="p-5">
+                  <div className="flex items-baseline justify-between">
+                    <p className="font-medium">{format(new Date(`${ym}-01T12:00:00`), 'MMMM yyyy')}</p>
+                    <p className="num text-sm text-muted-foreground">{earning.lessons} lessons</p>
+                  </div>
+                  <div className="num mt-3 grid grid-cols-3 gap-3 text-sm">
+                    <div>
+                      <p className="text-xs text-muted-foreground">Earned</p>
+                      <p className="mt-0.5 font-medium">{formatMoney(earning.paid + earning.pending, currency)}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Paid out</p>
+                      <p className={cn('mt-0.5 font-medium', earning.paid > 0 && 'text-success')}>{formatMoney(earning.paid, currency)}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Pending</p>
+                      <p className="mt-0.5 font-medium">{formatMoney(earning.pending, currency)}</p>
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+
+      {/* Shortcuts */}
+      <nav className="mt-10 flex flex-wrap gap-2" aria-label="Shortcuts">
+        <Button variant="outline" size="sm" onClick={() => router.push('/teacher/payouts')}>
+          <Users /> Edit profile
+        </Button>
+        <Button variant="outline" size="sm" onClick={() => router.push('/teacher/availability')}>
+          <Clock /> Teaching hours
+        </Button>
+        <Button variant="outline" size="sm" onClick={() => router.push('/teacher/payouts')}>
+          <Wallet /> Price & payouts
+        </Button>
+      </nav>
+    </div>
+  )
+}
+
+const dateBlockFmt = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(undefined, options)
+const weekdayFmt = dateBlockFmt({ weekday: 'short' })
+const dayNumFmt = dateBlockFmt({ day: 'numeric' })
+const monthFmt = dateBlockFmt({ month: 'short' })
+
+// Calendar-style date chip in the teacher's own timezone
+function DateBlock({ iso }: { iso: string }) {
+  const d = new Date(iso)
+  return (
+    <div className="flex w-12 shrink-0 flex-col items-center rounded-xl border bg-background py-1.5 text-center">
+      <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{weekdayFmt.format(d)}</span>
+      <span className="num font-display text-xl font-medium leading-none">{dayNumFmt.format(d)}</span>
+      <span className="text-[10px] text-muted-foreground">{monthFmt.format(d)}</span>
     </div>
   )
 }

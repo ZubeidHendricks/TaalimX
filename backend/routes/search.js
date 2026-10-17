@@ -2,6 +2,9 @@ const express = require('express');
 const { query } = require('../db');
 const { auth, authorize } = require('../middleware/auth');
 
+const availability = require('../services/availability');
+const time = require('../services/time');
+
 const router = express.Router();
 
 // Search teachers
@@ -12,6 +15,7 @@ router.get('/teachers', auth, authorize('parent'), async (req, res) => {
       subject, 
       minRate, 
       maxRate, 
+      currency,
       location, 
       sortBy = 'rating',
       page = 1,
@@ -26,18 +30,21 @@ router.get('/teachers', auth, authorize('parent'), async (req, res) => {
           t.id,
           t.first_name,
           t.last_name,
-          t.email,
           t.address as location,
-          ARRAY_AGG(DISTINCT c.subject) FILTER (WHERE c.subject IS NOT NULL) as subjects,
+          t.lesson_duration_minutes,
+          t.currency,
+          t.timezone,
+          COALESCE(NULLIF(t.subjects, '{}'), ARRAY_AGG(DISTINCT c.subject) FILTER (WHERE c.subject IS NOT NULL)) as subjects,
+          t.bio,
           COUNT(DISTINCT c.id) FILTER (WHERE c.status = 'completed') as total_classes,
           AVG(CASE WHEN ti.rating IS NOT NULL THEN ti.rating ELSE 4.0 END) as rating,
           EXTRACT(YEAR FROM AGE(NOW(), MIN(t.created_at))) as experience_years,
-          AVG(c.price_per_lesson) as hourly_rate
+          COALESCE(t.lesson_price, AVG(c.price_per_lesson)) as hourly_rate
         FROM teachers t
         LEFT JOIN classes c ON t.id = c.teacher_id
         LEFT JOIN teacher_interviews ti ON t.id = ti.teacher_id AND ti.status = 'completed'
         WHERE t.status = 'approved'
-        GROUP BY t.id, t.first_name, t.last_name, t.email, t.address
+        GROUP BY t.id
       ),
       teacher_qualifications AS (
         SELECT 
@@ -53,7 +60,8 @@ router.get('/teachers', auth, authorize('parent'), async (req, res) => {
         GROUP BY teacher_id
       )
       SELECT 
-        ts.*,
+        ts.id, ts.first_name, ts.last_name, ts.subjects, ts.bio, ts.total_classes, ts.rating,
+        ts.experience_years, ts.hourly_rate, ts.lesson_duration_minutes, ts.currency, ts.timezone,
         COALESCE(tq.qualifications, '[]'::json) as qualifications
       FROM teacher_stats ts
       LEFT JOIN teacher_qualifications tq ON ts.id = tq.teacher_id
@@ -73,6 +81,13 @@ router.get('/teachers', auth, authorize('parent'), async (req, res) => {
     if (subject) {
       queryText += ` AND $${paramIndex} = ANY(ts.subjects)`;
       queryParams.push(subject);
+      paramIndex++;
+    }
+
+    // Price filters only make sense within one currency
+    if (currency) {
+      queryText += ` AND ts.currency = $${paramIndex}`;
+      queryParams.push(String(currency).toUpperCase());
       paramIndex++;
     }
 
@@ -139,26 +154,33 @@ router.get('/teachers', auth, authorize('parent'), async (req, res) => {
   }
 });
 
+// Currencies teachers can price lessons in (and which providers can charge each)
+router.get('/currencies', (req, res) => res.json(require('../services/money').list()));
+
 // Get teacher profile details
 router.get('/teachers/:teacherId', auth, async (req, res) => {
   try {
     const { teacherId } = req.params;
 
+    // Public-facing profile: only fields a parent should see. Never select t.* here —
+    // the teachers table holds ID numbers, police clearance and bank details.
     const teacherQuery = `
       SELECT 
-        t.*,
-        u.email,
-        json_agg(
-          json_build_object(
-            'institution', tq.institution,
-            'qualification', tq.qualification,
-            'year_completed', tq.year_completed
-          )
+        t.id, t.first_name, t.last_name, t.bio, t.lesson_price, t.lesson_duration_minutes, t.currency, t.timezone,
+        t.lesson_price AS hourly_rate, t.created_at,
+        COALESCE(
+          json_agg(
+            json_build_object(
+              'institution', tq.institution,
+              'qualification', tq.qualification,
+              'year_completed', tq.year_completed
+            )
+          ) FILTER (WHERE tq.id IS NOT NULL),
+          '[]'
         ) as qualifications,
-        (
-          SELECT json_agg(DISTINCT subject)
-          FROM classes
-          WHERE teacher_id = t.id AND subject IS NOT NULL
+        COALESCE(
+          NULLIF(t.subjects, '{}'),
+          ARRAY(SELECT DISTINCT subject FROM classes WHERE teacher_id = t.id AND subject IS NOT NULL)
         ) as subjects,
         (
           SELECT COUNT(*)
@@ -169,28 +191,11 @@ router.get('/teachers/:teacherId', auth, async (req, res) => {
           SELECT AVG(rating)
           FROM teacher_interviews
           WHERE teacher_id = t.id AND status = 'completed'
-        ) as average_rating,
-        (
-          SELECT json_agg(
-            json_build_object(
-              'student_name', s.first_name || ' ' || s.last_name,
-              'subject', c.subject,
-              'date', c.start_time,
-              'rating', ti.rating,
-              'comment', ti.notes
-            )
-          )
-          FROM classes c
-          JOIN students s ON c.student_id = s.id
-          LEFT JOIN teacher_interviews ti ON c.teacher_id = ti.teacher_id
-          WHERE c.teacher_id = t.id AND c.status = 'completed'
-          LIMIT 5
-        ) as recent_reviews
+        ) as average_rating
       FROM teachers t
-      JOIN users u ON t.user_id = u.id
       LEFT JOIN teacher_qualifications tq ON t.id = tq.teacher_id
       WHERE t.id = $1 AND t.status = 'approved'
-      GROUP BY t.id, u.email
+      GROUP BY t.id
     `;
 
     const result = await query(teacherQuery, [teacherId]);
@@ -207,72 +212,39 @@ router.get('/teachers/:teacherId', auth, async (req, res) => {
   }
 });
 
-// Get teacher availability
+// Bookable slots on a date. ?tz=Australia/Sydney reads `date` as the viewer's day and labels slots in
+// their time (each slot also has teacherLabel). Without tz, `date` and labels are in the teacher's timezone.
 router.get('/teachers/:teacherId/availability', auth, async (req, res) => {
   try {
-    const { teacherId } = req.params;
     const { date } = req.query;
-
-    if (!date) {
-      return res.status(400).json({ error: 'Date parameter is required' });
+    if (!time.isValidDate(date)) {
+      return res.status(400).json({ error: 'Date parameter (YYYY-MM-DD) is required' });
     }
-
-    // Get teacher's existing bookings for the specified date
-    const bookingsQuery = `
-      SELECT 
-        start_time,
-        end_time
-      FROM classes
-      WHERE teacher_id = $1
-        AND DATE(start_time) = $2
-        AND status = 'scheduled'
-      ORDER BY start_time
-    `;
-
-    const result = await query(bookingsQuery, [teacherId, date]);
-
-    // Define working hours (e.g., 8 AM to 8 PM)
-    const workingHours = {
-      start: 8,
-      end: 20
-    };
-
-    // Calculate available slots (1-hour slots)
-    const availableSlots = [];
-    const bookedSlots = result.rows;
-
-    for (let hour = workingHours.start; hour < workingHours.end; hour++) {
-      const slotStart = new Date(date);
-      slotStart.setHours(hour, 0, 0, 0);
-      
-      const slotEnd = new Date(date);
-      slotEnd.setHours(hour + 1, 0, 0, 0);
-
-      // Check if this slot conflicts with any booked slots
-      const isAvailable = !bookedSlots.some(booking => {
-        const bookingStart = new Date(booking.start_time);
-        const bookingEnd = new Date(booking.end_time);
-        
-        return (slotStart < bookingEnd && slotEnd > bookingStart);
-      });
-
-      if (isAvailable) {
-        availableSlots.push({
-          start: slotStart.toISOString(),
-          end: slotEnd.toISOString()
-        });
-      }
-    }
-
-    res.json({
-      date,
-      availableSlots,
-      bookedSlots
-    });
-
+    const viewerTz = typeof req.query.tz === 'string' && time.isValidTimezone(req.query.tz) ? req.query.tz : null;
+    const result = await availability.getSlotsForViewer(req.params.teacherId, date, viewerTz);
+    if (!result) return res.status(404).json({ error: 'Teacher not found' });
+    // availableSlots kept for older clients
+    res.json({ ...result, availableSlots: result.slots.map(({ start, end }) => ({ start, end })) });
   } catch (error) {
     console.error('Error fetching teacher availability:', error);
     res.status(500).json({ error: 'Failed to fetch teacher availability' });
+  }
+});
+
+// Weekly hours, for showing "Usually available" on a teacher's profile
+router.get('/teachers/:teacherId/weekly-availability', async (req, res) => {
+  try {
+    const teacher = await availability.loadTeacher(req.params.teacherId);
+    if (!teacher || teacher.status !== 'approved') return res.status(404).json({ error: 'Teacher not found' });
+    const weekly = await availability.getWeekly(teacher.id);
+    res.json({
+      timezone: teacher.timezone || time.DEFAULT_TZ,
+      usingDefault: weekly.usingDefault,
+      windows: weekly.windows.map(w => ({ weekday: w.weekday, start: time.toHHMM(w.startMinute), end: time.toHHMM(w.endMinute) }))
+    });
+  } catch (error) {
+    console.error('Error fetching weekly availability:', error);
+    res.status(500).json({ error: 'Failed to fetch availability' });
   }
 });
 

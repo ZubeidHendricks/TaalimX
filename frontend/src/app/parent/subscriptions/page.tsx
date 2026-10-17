@@ -2,23 +2,19 @@
 
 import { useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { useToast } from '@/components/ui/use-toast'
-import { 
-  Calendar,
-  Users,
-  DollarSign,
-  CreditCard,
-  AlertCircle,
-  CheckCircle,
-  XCircle,
-  Clock
-} from 'lucide-react'
+import { CreditCard } from 'lucide-react'
 import axios from 'axios'
+import { formatMoney } from '@/lib/money'
+
+// Legacy PayPal plans are created in rand by the API (routes/subscriptions.js)
+const PLAN_CURRENCY = 'ZAR'
+const formatPlan = (value: number | string | null | undefined) => formatMoney(value, PLAN_CURRENCY)
+import { EmptyState, PageHeader, PageLoading } from '../_ui'
 
 interface Student {
   id: number
@@ -218,19 +214,14 @@ export default function ParentSubscriptions() {
   }
 
   const getStatusBadge = (status: string) => {
-    const statusConfig = {
-      active: { color: 'bg-green-100 text-green-800', icon: CheckCircle },
-      pending: { color: 'bg-yellow-100 text-yellow-800', icon: Clock },
-      cancelled: { color: 'bg-red-100 text-red-800', icon: XCircle },
-      suspended: { color: 'bg-gray-100 text-gray-800', icon: AlertCircle }
+    const variants: Record<string, 'success' | 'warning' | 'destructive' | 'secondary'> = {
+      active: 'success',
+      pending: 'warning',
+      cancelled: 'destructive',
+      suspended: 'secondary'
     }
-    
-    const config = statusConfig[status as keyof typeof statusConfig] || statusConfig.pending
-    const Icon = config.icon
-    
     return (
-      <Badge className={`${config.color} flex items-center gap-1`}>
-        <Icon className="h-3 w-3" />
+      <Badge variant={variants[status] || 'warning'}>
         {status.charAt(0).toUpperCase() + status.slice(1)}
       </Badge>
     )
@@ -243,151 +234,92 @@ export default function ParentSubscriptions() {
   }, 0)
 
   if (isLoading) {
-    return (
-      <div className="flex justify-center items-center min-h-screen">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
-      </div>
-    )
+    return <PageLoading />
   }
 
   return (
-    <div className="container mx-auto px-4 py-8">
-      <div className="flex justify-between items-center mb-8">
-        <div>
-          <h1 className="text-3xl font-bold">My Subscriptions</h1>
-          <p className="text-muted-foreground">Manage your recurring class subscriptions</p>
-        </div>
-        
-        <Button onClick={() => router.push('/parent/teachers')}>
-          Browse Teachers
-        </Button>
-      </div>
+    <div className="page">
+      <PageHeader
+        title="Subscriptions"
+        subtitle="Recurring plans paid through PayPal."
+        actions={<Button onClick={() => router.push('/parent/teachers')}>Find a teacher</Button>}
+      />
 
-      {/* Statistics Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center">
-              <Users className="h-8 w-8 text-blue-500" />
-              <div className="ml-4">
-                <p className="text-sm font-medium text-muted-foreground">Active Subscriptions</p>
-                <p className="text-2xl font-bold">{activeSubscriptions.length}</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center">
-              <DollarSign className="h-8 w-8 text-green-500" />
-              <div className="ml-4">
-                <p className="text-sm font-medium text-muted-foreground">Monthly Payment</p>
-                <p className="text-2xl font-bold">R{totalMonthlyPayment.toFixed(2)}</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center">
-              <Calendar className="h-8 w-8 text-purple-500" />
-              <div className="ml-4">
-                <p className="text-sm font-medium text-muted-foreground">Total Subscriptions</p>
-                <p className="text-2xl font-bold">{subscriptions.length}</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+      <dl className="mb-10 grid grid-cols-3 divide-x rounded-2xl border bg-card shadow-card">
+        {[
+          { label: 'Active', value: String(activeSubscriptions.length) },
+          { label: 'Per month', value: formatPlan(totalMonthlyPayment) },
+          { label: 'All time', value: String(subscriptions.length) },
+        ].map(stat => (
+          <div key={stat.label} className="px-5 py-5">
+            <dt className="text-sm text-muted-foreground">{stat.label}</dt>
+            <dd className="num mt-1 font-display text-2xl font-medium">{stat.value}</dd>
+          </div>
+        ))}
+      </dl>
 
-      {/* Current Subscriptions */}
-      <Card className="mb-8">
-        <CardHeader>
-          <CardTitle>Your Subscriptions</CardTitle>
-          <CardDescription>Manage your recurring class subscriptions</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {subscriptions.length === 0 ? (
-            <div className="text-center py-8">
-              <Calendar className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-              <p className="text-muted-foreground mb-4">No subscriptions yet</p>
-              <Button onClick={() => router.push('/parent/teachers')}>
-                Browse Teachers
-              </Button>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {subscriptions.map((subscription) => (
-                <div key={subscription.id} className="border rounded-lg p-4">
-                  <div className="flex justify-between items-start">
-                    <div className="flex-1">
-                      <div className="flex items-center gap-3 mb-2">
-                        <h3 className="text-lg font-semibold">{subscription.plan_name}</h3>
-                        {getStatusBadge(subscription.status)}
-                      </div>
-                      <p className="text-muted-foreground mb-3">{subscription.plan_description}</p>
-                      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-                        <div>
-                          <p className="text-muted-foreground">Student</p>
-                          <p className="font-medium">{subscription.student_first_name} {subscription.student_last_name}</p>
-                        </div>
-                        <div>
-                          <p className="text-muted-foreground">Teacher</p>
-                          <p className="font-medium">{subscription.teacher_first_name} {subscription.teacher_last_name}</p>
-                        </div>
-                        <div>
-                          <p className="text-muted-foreground">Price</p>
-                          <p className="font-medium">R{subscription.price_per_lesson} per {subscription.frequency}</p>
-                        </div>
-                        <div>
-                          <p className="text-muted-foreground">Start Date</p>
-                          <p className="font-medium">{new Date(subscription.start_date).toLocaleDateString()}</p>
-                        </div>
-                      </div>
-                    </div>
-                    <div className="ml-4">
-                      {subscription.status === 'active' && (
-                        <Button 
-                          variant="outline" 
-                          size="sm"
-                          onClick={() => handleCancelSubscription(subscription)}
-                        >
-                          Cancel
-                        </Button>
-                      )}
-                    </div>
-                  </div>
+      {subscriptions.length === 0 ? (
+        <EmptyState
+          title="No subscriptions yet"
+          body="For a regular slot, most families now use Repeat weekly when booking a lesson."
+          action={<Button onClick={() => router.push('/parent/teachers')}>Find a teacher</Button>}
+        />
+      ) : (
+        <ul className="divide-y rounded-2xl border bg-card shadow-card">
+          {subscriptions.map((subscription) => (
+            <li key={subscription.id} className="flex flex-col gap-4 px-5 py-5 sm:flex-row sm:items-start sm:px-6">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="font-sans text-base font-semibold tracking-normal">{subscription.plan_name}</h3>
+                  {getStatusBadge(subscription.status)}
                 </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+                {subscription.plan_description && (
+                  <p className="mt-1 text-sm text-muted-foreground">{subscription.plan_description}</p>
+                )}
+                <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-2 text-sm md:grid-cols-4">
+                  <div><dt className="text-muted-foreground">Child</dt><dd className="font-medium">{subscription.student_first_name} {subscription.student_last_name}</dd></div>
+                  <div><dt className="text-muted-foreground">Teacher</dt><dd className="font-medium">{subscription.teacher_first_name} {subscription.teacher_last_name}</dd></div>
+                  <div><dt className="text-muted-foreground">Price</dt><dd className="num font-medium">{formatPlan(subscription.price_per_lesson)} / {subscription.frequency}</dd></div>
+                  <div><dt className="text-muted-foreground">Started</dt><dd className="num font-medium">{new Date(subscription.start_date).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</dd></div>
+                </dl>
+              </div>
+              {subscription.status === 'active' && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="self-start text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
+                  onClick={() => handleCancelSubscription(subscription)}
+                >
+                  Cancel
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
 
       {/* Subscribe Dialog */}
       <Dialog open={showSubscribeDialog} onOpenChange={setShowSubscribeDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Subscribe to Plan</DialogTitle>
+            <DialogTitle>Subscribe to plan</DialogTitle>
             <DialogDescription>
               Set up a recurring subscription for regular classes
             </DialogDescription>
           </DialogHeader>
           {selectedPlan && (
             <div className="space-y-4">
-              <div className="bg-muted p-4 rounded-lg">
+              <div className="rounded-xl bg-secondary p-4">
                 <h3 className="font-semibold">{selectedPlan.name}</h3>
                 <p className="text-sm text-muted-foreground mb-2">{selectedPlan.description}</p>
-                <p className="font-medium">R{selectedPlan.price_per_lesson} per {selectedPlan.frequency}</p>
+                <p className="num font-medium">{formatPlan(selectedPlan.price_per_lesson)} per {selectedPlan.frequency}</p>
                 <p className="text-sm text-muted-foreground">
                   Teacher: {selectedPlan.teacher_first_name} {selectedPlan.teacher_last_name}
                 </p>
               </div>
               
               <div className="space-y-2">
-                <label className="text-sm font-medium">Select Student</label>
+                <label className="text-sm font-medium">Child</label>
                 <Select value={selectedStudent} onValueChange={setSelectedStudent}>
                   <SelectTrigger>
                     <SelectValue placeholder="Choose a student" />
@@ -402,10 +334,10 @@ export default function ParentSubscriptions() {
                 </Select>
               </div>
               
-              <div className="bg-blue-50 p-4 rounded-lg">
-                <div className="flex items-center gap-2 mb-2">
-                  <CreditCard className="h-4 w-4 text-blue-500" />
-                  <p className="text-sm font-medium">Payment Information</p>
+              <div className="rounded-xl bg-info-soft p-4">
+                <div className="mb-1.5 flex items-center gap-2 text-info">
+                  <CreditCard className="h-4 w-4" />
+                  <p className="text-sm font-medium">Payment</p>
                 </div>
                 <p className="text-sm text-muted-foreground">
                   You will be redirected to PayPal to set up your recurring payment. 

@@ -2,9 +2,8 @@
 
 import { useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { XCircle, ArrowLeft } from 'lucide-react'
+import { X } from 'lucide-react'
 
 export default function PaymentCancelled() {
   const router = useRouter()
@@ -23,37 +22,23 @@ export default function PaymentCancelled() {
   }
 
   return (
-    <div className="container mx-auto px-4 py-8">
-      <div className="max-w-md mx-auto">
-        <Card>
-          <CardHeader className="text-center">
-            <CardTitle className="flex items-center justify-center gap-2">
-              <XCircle className="h-6 w-6 text-yellow-500" />
-              Payment Cancelled
-            </CardTitle>
-            <CardDescription>
-              Your payment was cancelled and no charges were made.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="bg-yellow-50 p-4 rounded-lg">
-              <h3 className="font-semibold text-yellow-800 mb-2">No Payment Processed</h3>
-              <p className="text-sm text-yellow-700">
-                You cancelled the payment process. Your class was not booked and no charges were made to your PayPal account.
-              </p>
-            </div>
-
-            <div className="space-y-2">
-              <Button onClick={handleRetry} className="w-full">
-                Book Another Class
-              </Button>
-              <Button onClick={handleDashboard} variant="outline" className="w-full">
-                <ArrowLeft className="h-4 w-4 mr-2" />
-                Back to Dashboard
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
+    <div className="container max-w-lg py-12 md:py-20">
+      <div className="rounded-2xl border bg-card p-6 shadow-card sm:p-8">
+        <span className="mb-5 flex h-11 w-11 items-center justify-center rounded-full bg-secondary text-muted-foreground" aria-hidden>
+          <X className="h-5 w-5" />
+        </span>
+        <h1 className="font-display text-2xl font-medium">Payment cancelled</h1>
+        <p className="mt-2 text-muted-foreground">
+          You left the payment page before paying, so nothing was charged. Your lesson isn&apos;t confirmed until it&apos;s paid.
+        </p>
+        <div className="mt-8 flex flex-col gap-2 sm:flex-row">
+          <Button size="lg" onClick={handleRetry} className="flex-1">
+            Find a teacher
+          </Button>
+          <Button size="lg" onClick={handleDashboard} variant="outline" className="flex-1">
+            Back to home
+          </Button>
+        </div>
       </div>
     </div>
   )

@@ -2,6 +2,7 @@ const express = require('express');
 const { query } = require('../db');
 const { auth, authorize } = require('../middleware/auth');
 
+const notifications = require('../services/notifications');
 const router = express.Router();
 
 // Get dashboard statistics
@@ -136,7 +137,7 @@ router.post('/teachers/:teacherId/approve', auth, authorize('admin'), async (req
       return res.status(404).json({ error: 'Teacher not found' });
     }
 
-    // TODO: Send approval email to teacher
+    notifications.teacherStatusChanged(result.rows[0].id, 'approved');
 
     res.json({ message: 'Teacher approved successfully', teacher: result.rows[0] });
 
@@ -161,7 +162,7 @@ router.post('/teachers/:teacherId/reject', auth, authorize('admin'), async (req,
       return res.status(404).json({ error: 'Teacher not found' });
     }
 
-    // TODO: Send rejection email to teacher with reason
+    notifications.teacherStatusChanged(result.rows[0].id, 'rejected', typeof reason === 'string' ? reason.slice(0, 500) : null);
 
     res.json({ message: 'Teacher rejected', teacher: result.rows[0] });
 

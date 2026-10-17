@@ -1,13 +1,19 @@
 'use client'
 
-import React, { createContext, useContext, useEffect, useState } from 'react'
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import axios from 'axios'
+import { deviceTimezone } from '@/lib/time'
 
 interface User {
   id: number
   email: string
   role: 'admin' | 'teacher' | 'parent'
+  emailVerified?: boolean
+  firstName?: string
+  lastName?: string
+  // IANA zone the API uses for this person's emails and WhatsApp messages
+  timezone?: string
 }
 
 interface AuthContextType {
@@ -16,7 +22,12 @@ interface AuthContextType {
   login: (email: string, password: string) => Promise<void>
   register: (data: RegisterData) => Promise<void>
   logout: () => void
+  // Re-reads /api/auth/me (e.g. after verifying the email)
+  refreshUser: () => Promise<void>
+  // The API returns a fresh token on change; older sessions stop working
+  changePassword: (currentPassword: string, newPassword: string) => Promise<void>
   isAuthenticated: boolean
+  emailVerified: boolean
   checkRole: (allowedRoles: string[]) => boolean
 }
 
@@ -58,23 +69,70 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setLoading(false)
   }, [])
 
+  // Stores the token and user, and sets the default axios header
+  const setSession = (token: string, userData: User) => {
+    localStorage.setItem('token', token)
+    localStorage.setItem('user', JSON.stringify(userData))
+    axios.defaults.headers.common['Authorization'] = `Bearer ${token}`
+    setUser(userData)
+  }
+
+  const clearSession = () => {
+    localStorage.removeItem('token')
+    localStorage.removeItem('user')
+    delete axios.defaults.headers.common['Authorization']
+    setUser(null)
+  }
+
+  const refreshUser = useCallback(async () => {
+    const token = localStorage.getItem('token')
+    if (!token) return
+    try {
+      const response = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/auth/me`, {
+        headers: { Authorization: `Bearer ${token}` }
+      })
+      const me = response.data.user
+      const profile = response.data.profile || {}
+      const next: User = {
+        id: me.id, email: me.email, role: me.role, emailVerified: Boolean(me.emailVerified),
+        firstName: profile.first_name || undefined, lastName: profile.last_name || undefined,
+        timezone: me.timezone || undefined
+      }
+      // Keep the API's copy of the timezone in step with this device (people travel)
+      const tz = deviceTimezone()
+      if (tz && tz !== 'UTC' && me.timezone !== tz) {
+        axios.put(`${process.env.NEXT_PUBLIC_API_URL}/api/auth/timezone`, { timezone: tz }, {
+          headers: { Authorization: `Bearer ${token}` }
+        }).then(() => {
+          next.timezone = tz
+          localStorage.setItem('user', JSON.stringify(next))
+        }).catch(() => {
+          // Not critical: notifications fall back to the last known zone
+        })
+      }
+      localStorage.setItem('user', JSON.stringify(next))
+      setUser(next)
+    } catch (error: any) {
+      // 401 = token expired or signed out by a password change/reset elsewhere
+      if (error?.response?.status === 401) clearSession()
+    }
+  }, [])
+
+  useEffect(() => {
+    // Picks up verification done in another tab, and expired sessions
+    if (localStorage.getItem('token')) refreshUser()
+  }, [refreshUser])
+
   const login = async (email: string, password: string) => {
     try {
       const response = await axios.post(`${process.env.NEXT_PUBLIC_API_URL}/api/auth/login`, {
         email,
-        password
+        password,
+        timezone: deviceTimezone()
       })
 
       const { token, user: userData } = response.data
-
-      // Store token and user data
-      localStorage.setItem('token', token)
-      localStorage.setItem('user', JSON.stringify(userData))
-
-      // Set default axios header
-      axios.defaults.headers.common['Authorization'] = `Bearer ${token}`
-
-      setUser(userData)
+      setSession(token, userData)
 
       // Redirect based on role
       switch (userData.role) {
@@ -98,24 +156,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const register = async (data: RegisterData) => {
     try {
-      const response = await axios.post(`${process.env.NEXT_PUBLIC_API_URL}/api/auth/register`, data)
+      const response = await axios.post(`${process.env.NEXT_PUBLIC_API_URL}/api/auth/register`, { ...data, timezone: deviceTimezone() })
 
       const { token, user: userData } = response.data
-
-      // Store token and user data
-      localStorage.setItem('token', token)
-      localStorage.setItem('user', JSON.stringify(userData))
-
-      // Set default axios header
-      axios.defaults.headers.common['Authorization'] = `Bearer ${token}`
-
-      setUser(userData)
+      setSession(token, userData)
 
       // Redirect based on role
       if (userData.role === 'teacher') {
         router.push('/teacher/onboarding')
       } else {
-        router.push('/parent/dashboard')
+        router.push('/parent/onboarding')
       }
     } catch (error) {
       console.error('Registration error:', error)
@@ -124,15 +174,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }
 
   const logout = () => {
-    // Clear local storage
-    localStorage.removeItem('token')
-    localStorage.removeItem('user')
-
-    // Clear axios default header
-    delete axios.defaults.headers.common['Authorization']
-
-    setUser(null)
+    clearSession()
     router.push('/sign-in')
+  }
+
+  const changePassword = async (currentPassword: string, newPassword: string) => {
+    const response = await axios.post(
+      `${process.env.NEXT_PUBLIC_API_URL}/api/auth/change-password`,
+      { currentPassword, newPassword },
+      { headers: { Authorization: `Bearer ${localStorage.getItem('token')}` } }
+    )
+    if (response.data.token && user) setSession(response.data.token, user)
   }
 
   const checkRole = (allowedRoles: string[]) => {
@@ -146,7 +198,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     login,
     register,
     logout,
+    refreshUser,
+    changePassword,
     isAuthenticated: !!user,
+    // Older stored sessions have no flag: don't nag until /me says otherwise
+    emailVerified: user?.emailVerified !== false,
     checkRole
   }
 

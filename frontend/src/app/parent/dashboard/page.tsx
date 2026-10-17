@@ -2,17 +2,19 @@
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import Link from 'next/link'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useToast } from '@/components/ui/use-toast'
-import { Calendar, Users, PlusCircle, BookOpen, School } from 'lucide-react'
+import { Plus, ArrowRight } from 'lucide-react'
 import axios from 'axios'
-import { format } from 'date-fns'
+import OutstandingBanner from '@/components/OutstandingBanner'
+import UpcomingClassesCard from '@/components/UpcomingClassesCard'
+import { useAuth } from '@/contexts/AuthContext'
+import { Avatar, PageHeader, PageLoading } from '../_ui'
 
 interface Student {
   id: number
@@ -30,13 +32,14 @@ interface Class {
   subject: string
   start_time: string
   end_time: string
-  status: 'scheduled' | 'completed' | 'cancelled'
+  status: 'scheduled' | 'confirmed' | 'completed' | 'cancelled'
   price_per_lesson: number
 }
 
 export default function ParentDashboard() {
   const router = useRouter()
   const { toast } = useToast()
+  const { user } = useAuth()
   const [students, setStudents] = useState<Student[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [isAddStudentOpen, setIsAddStudentOpen] = useState(false)
@@ -51,7 +54,28 @@ export default function ParentDashboard() {
   })
 
   useEffect(() => {
-    fetchStudents()
+    // New parents finish onboarding (profile + children) before using the dashboard
+    const checkOnboarding = async () => {
+      const token = localStorage.getItem('token')
+      if (!token) {
+        router.push('/sign-in')
+        return
+      }
+      try {
+        const response = await axios.get(
+          `${process.env.NEXT_PUBLIC_API_URL}/api/parents/onboarding`,
+          { headers: { Authorization: `Bearer ${token}` } }
+        )
+        if (!response.data.completed) {
+          router.replace('/parent/onboarding')
+          return
+        }
+      } catch (error) {
+        // Fall through to the dashboard if the status check fails
+      }
+      fetchStudents()
+    }
+    checkOnboarding()
   }, [])
 
   const fetchStudents = async () => {
@@ -128,235 +152,175 @@ export default function ParentDashboard() {
     }
   }
 
-  const getRecitationLevelBadge = (level: string) => {
-    switch (level) {
-      case 'beginner':
-        return <Badge variant="secondary">Beginner</Badge>
-      case 'intermediate':
-        return <Badge variant="secondary">Intermediate</Badge>
-      case 'advanced':
-        return <Badge>Advanced</Badge>
-      case 'expert':
-        return <Badge className="bg-green-500">Expert</Badge>
-      default:
-        return <Badge>{level}</Badge>
-    }
+  const LEVELS: Record<string, string> = {
+    beginner: 'Beginner',
+    intermediate: 'Intermediate',
+    advanced: 'Advanced',
+    expert: 'Fluent',
+  }
+
+  const ageOf = (dob: string) => {
+    if (!dob) return null
+    const d = new Date(dob)
+    const now = new Date()
+    let age = now.getFullYear() - d.getFullYear()
+    if (now < new Date(now.getFullYear(), d.getMonth(), d.getDate())) age--
+    return age
   }
 
   if (isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
-      </div>
-    )
+    return <PageLoading />
   }
 
+  const firstName = user?.firstName
+
   return (
-    <div className="min-h-screen bg-gray-50">
-      <div className="container mx-auto px-4 py-8">
-        <div className="flex justify-between items-center mb-8">
-          <h1 className="text-3xl font-bold">Parent Dashboard</h1>
-          <Dialog open={isAddStudentOpen} onOpenChange={setIsAddStudentOpen}>
-            <DialogTrigger asChild>
-              <Button>
-                <PlusCircle className="mr-2 h-4 w-4" />
-                Add Student
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="sm:max-w-[425px]">
-              <DialogHeader>
-                <DialogTitle>Add New Student</DialogTitle>
-                <DialogDescription>
-                  Add your child's information to enroll them in madrasa classes.
-                </DialogDescription>
-              </DialogHeader>
-              <div className="grid gap-4 py-4">
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="firstName">First Name</Label>
-                    <Input
-                      id="firstName"
-                      value={newStudent.firstName}
-                      onChange={(e) => setNewStudent({ ...newStudent, firstName: e.target.value })}
-                    />
+    <div className="page">
+      <PageHeader
+        title={firstName ? <>Salaam, {firstName}</> : 'Your family'}
+        subtitle="Lessons coming up and your children, in one place."
+        actions={
+          <>
+              <Dialog open={isAddStudentOpen} onOpenChange={setIsAddStudentOpen}>
+                <DialogTrigger asChild>
+                  <Button variant="outline">
+                    <Plus /> Add a child
+                  </Button>
+                </DialogTrigger>
+                <DialogContent className="sm:max-w-[425px]">
+                  <DialogHeader>
+                    <DialogTitle>Add a child</DialogTitle>
+                    <DialogDescription>
+                      Teachers use this to plan the first lesson. You can change it later.
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className="grid gap-4 py-2">
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <Label htmlFor="firstName">First name</Label>
+                        <Input
+                          id="firstName"
+                          value={newStudent.firstName}
+                          onChange={(e) => setNewStudent({ ...newStudent, firstName: e.target.value })}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="lastName">Last name</Label>
+                        <Input
+                          id="lastName"
+                          value={newStudent.lastName}
+                          onChange={(e) => setNewStudent({ ...newStudent, lastName: e.target.value })}
+                        />
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="dateOfBirth">Date of birth</Label>
+                      <Input
+                        id="dateOfBirth"
+                        type="date"
+                        value={newStudent.dateOfBirth}
+                        onChange={(e) => setNewStudent({ ...newStudent, dateOfBirth: e.target.value })}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="schoolName">School (optional)</Label>
+                      <Input
+                        id="schoolName"
+                        value={newStudent.schoolName}
+                        onChange={(e) => setNewStudent({ ...newStudent, schoolName: e.target.value })}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="grade">Grade (optional)</Label>
+                      <Input
+                        id="grade"
+                        value={newStudent.grade}
+                        onChange={(e) => setNewStudent({ ...newStudent, grade: e.target.value })}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="level">Qur'an reading level</Label>
+                      <Select 
+                        value={newStudent.arabicRecitationLevel}
+                        onValueChange={(value) => setNewStudent({ ...newStudent, arabicRecitationLevel: value })}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select level" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="beginner">Beginner</SelectItem>
+                          <SelectItem value="intermediate">Intermediate</SelectItem>
+                          <SelectItem value="advanced">Advanced</SelectItem>
+                          <SelectItem value="expert">Expert</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
                   </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="lastName">Last Name</Label>
-                    <Input
-                      id="lastName"
-                      value={newStudent.lastName}
-                      onChange={(e) => setNewStudent({ ...newStudent, lastName: e.target.value })}
-                    />
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="dateOfBirth">Date of Birth</Label>
-                  <Input
-                    id="dateOfBirth"
-                    type="date"
-                    value={newStudent.dateOfBirth}
-                    onChange={(e) => setNewStudent({ ...newStudent, dateOfBirth: e.target.value })}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="schoolName">School Name</Label>
-                  <Input
-                    id="schoolName"
-                    value={newStudent.schoolName}
-                    onChange={(e) => setNewStudent({ ...newStudent, schoolName: e.target.value })}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="grade">Grade</Label>
-                  <Input
-                    id="grade"
-                    value={newStudent.grade}
-                    onChange={(e) => setNewStudent({ ...newStudent, grade: e.target.value })}
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="level">Arabic Recitation Level</Label>
-                  <Select 
-                    value={newStudent.arabicRecitationLevel}
-                    onValueChange={(value) => setNewStudent({ ...newStudent, arabicRecitationLevel: value })}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select level" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="beginner">Beginner</SelectItem>
-                      <SelectItem value="intermediate">Intermediate</SelectItem>
-                      <SelectItem value="advanced">Advanced</SelectItem>
-                      <SelectItem value="expert">Expert</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-              <Button onClick={handleAddStudent} className="w-full">Add Student</Button>
-            </DialogContent>
-          </Dialog>
-        </div>
+                  <Button onClick={handleAddStudent} size="lg" className="w-full">Save child</Button>
+                </DialogContent>
+              </Dialog>
+            <Button asChild>
+              <Link href="/parent/teachers">Book a lesson</Link>
+            </Button>
+          </>
+        }
+      />
 
-        {students.length === 0 ? (
-          <Card>
-            <CardContent className="pt-6">
-              <div className="text-center py-12">
-                <Users className="mx-auto h-12 w-12 text-gray-400" />
-                <h3 className="mt-4 text-lg font-medium">No students added yet</h3>
-                <p className="mt-2 text-gray-500">Add your children to start booking madrasa classes.</p>
-                <Button 
-                  className="mt-4"
-                  onClick={() => setIsAddStudentOpen(true)}
-                >
-                  <PlusCircle className="mr-2 h-4 w-4" />
-                  Add Your First Student
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {students.map((student) => (
-              <Card key={student.id}>
-                <CardHeader>
-                  <CardTitle className="flex items-center justify-between">
-                    <span>{student.first_name} {student.last_name}</span>
-                    {getRecitationLevelBadge(student.arabic_recitation_level)}
-                  </CardTitle>
-                  <CardDescription>
-                    Age: {new Date().getFullYear() - new Date(student.date_of_birth).getFullYear()} years
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-2">
-                    <div className="flex items-center text-sm">
-                      <School className="mr-2 h-4 w-4 text-gray-500" />
-                      <span>{student.school_name || 'School not specified'}</span>
-                    </div>
-                    <div className="flex items-center text-sm">
-                      <BookOpen className="mr-2 h-4 w-4 text-gray-500" />
-                      <span>Grade {student.grade || 'Not specified'}</span>
-                    </div>
-                  </div>
-                  <div className="mt-4 flex gap-2">
-                    <Button 
-                      variant="outline" 
-                      className="flex-1"
-                      onClick={() => router.push(`/parent/students/${student.id}`)}
-                    >
-                      View Details
-                    </Button>
-                    <Button 
-                      className="flex-1"
-                      onClick={() => router.push(`/parent/book-class?student=${student.id}`)}
-                    >
-                      Book Class
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
+      <div className="mb-8 empty:hidden">
+        <OutstandingBanner />
+      </div>
+
+      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-12">
+        <UpcomingClassesCard />
+
+        <section>
+          <div className="mb-4 flex items-end justify-between">
+            <h2 className="text-xl font-medium">Children</h2>
+            {students.length > 0 && (
+              <button
+                onClick={() => setIsAddStudentOpen(true)}
+                className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
+              >
+                <Plus className="h-4 w-4" /> Add
+              </button>
+            )}
           </div>
-        )}
 
-        {/* Quick Actions */}
-        <div className="mt-8 grid grid-cols-1 md:grid-cols-3 gap-6">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center">
-                <Users className="mr-2 h-5 w-5" />
-                Find Teachers
-              </CardTitle>
-              <CardDescription>Browse available teachers for your children</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Button 
-                className="w-full"
-                onClick={() => router.push('/parent/teachers')}
-              >
-                Browse Teachers
+          {students.length === 0 ? (
+            <div className="rounded-2xl border border-dashed bg-card/60 px-6 py-10 text-center">
+              <p className="font-medium">No children added yet</p>
+              <p className="mx-auto mt-1.5 max-w-xs text-sm text-muted-foreground">
+                Add a child so teachers know who they&apos;re teaching.
+              </p>
+              <Button className="mt-5" variant="outline" onClick={() => setIsAddStudentOpen(true)}>
+                <Plus /> Add a child
               </Button>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center">
-                <Calendar className="mr-2 h-5 w-5" />
-                Upcoming Classes
-              </CardTitle>
-              <CardDescription>View and manage scheduled classes</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Button 
-                variant="outline" 
-                className="w-full"
-                onClick={() => router.push('/parent/classes')}
-              >
-                View Schedule
-              </Button>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center">
-                <BookOpen className="mr-2 h-5 w-5" />
-                Progress Reports
-              </CardTitle>
-              <CardDescription>Track your children's learning progress</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Button 
-                variant="outline" 
-                className="w-full"
-                onClick={() => router.push('/parent/progress')}
-              >
-                View Reports
-              </Button>
-            </CardContent>
-          </Card>
-        </div>
+            </div>
+          ) : (
+            <ul className="divide-y rounded-2xl border bg-card shadow-card">
+              {students.map((student) => {
+                const age = ageOf(student.date_of_birth)
+                return (
+                  <li key={student.id} className="flex items-center gap-4 px-5 py-4">
+                    <Avatar name={`${student.first_name} ${student.last_name}`} tone="green" />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-medium">{student.first_name} {student.last_name}</p>
+                      <p className="truncate text-sm text-muted-foreground">
+                        {[age !== null && age >= 0 ? `${age} years` : null, LEVELS[student.arabic_recitation_level] || student.arabic_recitation_level]
+                          .filter(Boolean).join(' · ')}
+                      </p>
+                    </div>
+                    <Button asChild size="sm" variant="ghost" className="shrink-0 text-primary hover:text-primary">
+                      <Link href={`/parent/book-class?student=${student.id}`} aria-label={`Book a lesson for ${student.first_name}`}>
+                        Book <ArrowRight />
+                      </Link>
+                    </Button>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </section>
       </div>
     </div>
   )

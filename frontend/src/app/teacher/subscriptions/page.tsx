@@ -1,7 +1,6 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
@@ -10,16 +9,13 @@ import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { useToast } from '@/components/ui/use-toast'
-import { 
-  Plus, 
-  Calendar,
-  Users,
-  DollarSign,
-  TrendingUp,
-  MoreHorizontal,
-  Edit,
-  Trash2
-} from 'lucide-react'
+import { Plus, Calendar } from 'lucide-react'
+import { SkeletonRows } from '@/components/motion/Skeleton'
+import { formatMoney } from '@/lib/money'
+
+// Legacy PayPal plans are created in rand by the API (routes/subscriptions.js)
+const PLAN_CURRENCY = 'ZAR'
+const formatPlan = (value: number | string | null | undefined) => formatMoney(value, PLAN_CURRENCY)
 import axios from 'axios'
 
 interface SubscriptionPlan {
@@ -91,8 +87,8 @@ export default function TeacherSubscriptions() {
       setSubscriptions(subscriptionsResponse.data)
     } catch (error) {
       toast({
-        title: 'Error',
-        description: 'Failed to load subscription data',
+        title: 'Couldn’t load your plans',
+        description: 'Check your connection and try again.',
         variant: 'destructive'
       })
     } finally {
@@ -103,8 +99,8 @@ export default function TeacherSubscriptions() {
   const handleCreatePlan = async () => {
     if (!newPlan.name || !newPlan.description || !newPlan.pricePerLesson) {
       toast({
-        title: 'Error',
-        description: 'Please fill in all required fields',
+        title: 'A few details are missing',
+        description: 'Add a name, description and price.',
         variant: 'destructive'
       })
       return
@@ -128,8 +124,8 @@ export default function TeacherSubscriptions() {
       )
 
       toast({
-        title: 'Success',
-        description: 'Subscription plan created successfully',
+        title: 'Plan created',
+        description: 'Parents can now subscribe to it.',
       })
 
       setShowCreateDialog(false)
@@ -137,8 +133,8 @@ export default function TeacherSubscriptions() {
       fetchData()
     } catch (error) {
       toast({
-        title: 'Error',
-        description: 'Failed to create subscription plan',
+        title: 'Couldn’t create the plan',
+        description: 'Please try again.',
         variant: 'destructive'
       })
     } finally {
@@ -147,15 +143,14 @@ export default function TeacherSubscriptions() {
   }
 
   const getStatusBadge = (status: string) => {
-    const statusColors = {
-      active: 'bg-green-100 text-green-800',
-      pending: 'bg-yellow-100 text-yellow-800',
-      cancelled: 'bg-red-100 text-red-800',
-      suspended: 'bg-gray-100 text-gray-800'
+    const variants: Record<string, 'success' | 'warning' | 'secondary' | 'outline'> = {
+      active: 'success',
+      pending: 'warning',
+      cancelled: 'secondary',
+      suspended: 'outline'
     }
-    
     return (
-      <Badge className={statusColors[status as keyof typeof statusColors] || 'bg-gray-100 text-gray-800'}>
+      <Badge variant={variants[status] || 'outline'}>
         {status.charAt(0).toUpperCase() + status.slice(1)}
       </Badge>
     )
@@ -169,73 +164,81 @@ export default function TeacherSubscriptions() {
 
   if (isLoading) {
     return (
-      <div className="flex justify-center items-center min-h-screen">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
+      <div className="page">
+        <div className="skeleton mb-3 h-10 w-64 rounded-lg" />
+        <div className="skeleton mb-8 h-5 w-80 max-w-full rounded-md" />
+        <SkeletonRows rows={4} />
       </div>
     )
   }
 
+  const stats = [
+    { label: 'Active subscribers', value: String(totalActiveSubscriptions) },
+    { label: 'Expected per month', value: formatPlan(totalMonthlyRevenue) },
+    { label: 'Active plans', value: String(plans.filter(p => p.status === 'active').length) },
+  ]
+
   return (
-    <div className="container mx-auto px-4 py-8">
-      <div className="flex justify-between items-center mb-8">
+    <div className="page">
+      <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <div>
-          <h1 className="text-3xl font-bold">Subscription Plans</h1>
-          <p className="text-muted-foreground">Manage your recurring class subscriptions</p>
+          <h1 className="page-title">Subscription plans</h1>
+          <p className="page-subtitle">Recurring lesson packages parents can subscribe to.</p>
         </div>
-        
+
         <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
           <DialogTrigger asChild>
             <Button>
-              <Plus className="h-4 w-4 mr-2" />
-              Create Plan
+              <Plus /> New plan
             </Button>
           </DialogTrigger>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Create Subscription Plan</DialogTitle>
+              <DialogTitle className="font-display text-2xl font-medium">New subscription plan</DialogTitle>
               <DialogDescription>
-                Create a new recurring subscription plan for your classes
+                A recurring package parents can subscribe to.
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="planName">Plan Name</Label>
+              <div className="space-y-1.5">
+                <Label htmlFor="planName">Plan name</Label>
                 <Input
                   id="planName"
-                  placeholder="e.g., Weekly Quran Classes"
+                  placeholder="e.g. Weekly Qur'an lessons"
                   value={newPlan.name}
                   onChange={(e) => setNewPlan(prev => ({ ...prev, name: e.target.value }))}
                 />
               </div>
-              
-              <div className="space-y-2">
+
+              <div className="space-y-1.5">
                 <Label htmlFor="planDescription">Description</Label>
                 <Textarea
                   id="planDescription"
-                  placeholder="Describe what's included in this subscription plan"
+                  placeholder="What's included, who it's for"
                   value={newPlan.description}
                   onChange={(e) => setNewPlan(prev => ({ ...prev, description: e.target.value }))}
                 />
               </div>
-              
+
               <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="pricePerLesson">Price per Lesson (ZAR)</Label>
+                <div className="space-y-1.5">
+                  <Label htmlFor="pricePerLesson">Price per lesson (rand)</Label>
                   <Input
                     id="pricePerLesson"
                     type="number"
                     min="0"
                     step="10"
                     placeholder="150"
+                    className="num"
                     value={newPlan.pricePerLesson}
                     onChange={(e) => setNewPlan(prev => ({ ...prev, pricePerLesson: e.target.value }))}
                   />
                 </div>
-                
-                <div className="space-y-2">
-                  <Label htmlFor="frequency">Billing Frequency</Label>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="frequency">Billed</Label>
                   <Select value={newPlan.frequency} onValueChange={(value) => setNewPlan(prev => ({ ...prev, frequency: value }))}>
-                    <SelectTrigger>
+                    <SelectTrigger id="frequency">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -245,13 +248,13 @@ export default function TeacherSubscriptions() {
                   </Select>
                 </div>
               </div>
-              
-              <div className="flex justify-end gap-2">
-                <Button variant="outline" onClick={() => setShowCreateDialog(false)}>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <Button variant="ghost" onClick={() => setShowCreateDialog(false)}>
                   Cancel
                 </Button>
                 <Button onClick={handleCreatePlan} disabled={isCreatingPlan}>
-                  {isCreatingPlan ? 'Creating...' : 'Create Plan'}
+                  {isCreatingPlan ? 'Creating…' : 'Create plan'}
                 </Button>
               </div>
             </div>
@@ -259,142 +262,90 @@ export default function TeacherSubscriptions() {
         </Dialog>
       </div>
 
-      {/* Statistics Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center">
-              <Users className="h-8 w-8 text-blue-500" />
-              <div className="ml-4">
-                <p className="text-sm font-medium text-muted-foreground">Active Subscriptions</p>
-                <p className="text-2xl font-bold">{totalActiveSubscriptions}</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center">
-              <DollarSign className="h-8 w-8 text-green-500" />
-              <div className="ml-4">
-                <p className="text-sm font-medium text-muted-foreground">Monthly Revenue</p>
-                <p className="text-2xl font-bold">R{totalMonthlyRevenue.toFixed(2)}</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-        
-        <Card>
-          <CardContent className="p-6">
-            <div className="flex items-center">
-              <TrendingUp className="h-8 w-8 text-purple-500" />
-              <div className="ml-4">
-                <p className="text-sm font-medium text-muted-foreground">Active Plans</p>
-                <p className="text-2xl font-bold">{plans.filter(p => p.status === 'active').length}</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+      <dl className="mt-8 grid overflow-hidden rounded-2xl border bg-card shadow-card sm:grid-cols-3 sm:divide-x">
+        {stats.map((stat, i) => (
+          <div key={stat.label} className={i > 0 ? 'border-t p-6 sm:border-t-0' : 'p-6'}>
+            <dt className="text-sm text-muted-foreground">{stat.label}</dt>
+            <dd className="num mt-2 font-display text-3xl font-medium tracking-display">{stat.value}</dd>
+          </div>
+        ))}
+      </dl>
 
-      {/* Subscription Plans */}
-      <Card className="mb-8">
-        <CardHeader>
-          <CardTitle>Your Subscription Plans</CardTitle>
-          <CardDescription>Manage your recurring class subscription plans</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {plans.length === 0 ? (
-            <div className="text-center py-8">
-              <Calendar className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-              <p className="text-muted-foreground">No subscription plans created yet</p>
-              <Button className="mt-4" onClick={() => setShowCreateDialog(true)}>
-                <Plus className="h-4 w-4 mr-2" />
-                Create Your First Plan
-              </Button>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {plans.map((plan) => (
-                <div key={plan.id} className="border rounded-lg p-4">
-                  <div className="flex justify-between items-start">
-                    <div className="flex-1">
-                      <div className="flex items-center gap-3 mb-2">
-                        <h3 className="text-lg font-semibold">{plan.name}</h3>
-                        {getStatusBadge(plan.status)}
-                      </div>
-                      <p className="text-muted-foreground mb-3">{plan.description}</p>
-                      <div className="flex items-center gap-6 text-sm">
-                        <div className="flex items-center gap-1">
-                          <DollarSign className="h-4 w-4" />
-                          <span>R{plan.price_per_lesson} per {plan.frequency}</span>
-                        </div>
-                        <div className="flex items-center gap-1">
-                          <Users className="h-4 w-4" />
-                          <span>{plan.active_subscriptions} active subscribers</span>
-                        </div>
-                      </div>
-                    </div>
-                    <Button variant="ghost" size="sm">
-                      <MoreHorizontal className="h-4 w-4" />
-                    </Button>
+      {/* Plans */}
+      <section className="mt-10">
+        <h2 className="text-2xl font-medium">Your plans</h2>
+        {plans.length === 0 ? (
+          <div className="mt-4 rounded-2xl border border-dashed bg-card/50 px-6 py-14 text-center">
+            <Calendar className="mx-auto h-6 w-6 text-muted-foreground" />
+            <p className="mt-3 font-medium">No plans yet</p>
+            <p className="mt-1 text-sm text-muted-foreground">Create a plan to offer a regular weekly or monthly package.</p>
+            <Button variant="outline" size="sm" className="mt-5" onClick={() => setShowCreateDialog(true)}>
+              <Plus /> New plan
+            </Button>
+          </div>
+        ) : (
+          <ul className="mt-4 divide-y overflow-hidden rounded-2xl border bg-card shadow-card">
+            {plans.map((plan) => (
+              <li key={plan.id} className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="font-sans text-base font-semibold tracking-normal">{plan.name}</h3>
+                    {getStatusBadge(plan.status)}
+                  </div>
+                  <p className="mt-1 text-sm text-muted-foreground">{plan.description}</p>
+                </div>
+                <div className="num flex shrink-0 items-center gap-6 text-sm">
+                  <div className="text-right">
+                    <p className="font-medium">{formatPlan(plan.price_per_lesson)}</p>
+                    <p className="text-xs text-muted-foreground">per {plan.frequency}</p>
+                  </div>
+                  <div className="text-right">
+                    <p className="font-medium">{plan.active_subscriptions}</p>
+                    <p className="text-xs text-muted-foreground">subscribers</p>
                   </div>
                 </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
-      {/* Current Subscriptions */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Current Subscriptions</CardTitle>
-          <CardDescription>Active subscriptions from your students</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {subscriptions.length === 0 ? (
-            <div className="text-center py-8">
-              <Users className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-              <p className="text-muted-foreground">No active subscriptions yet</p>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {subscriptions.map((subscription) => (
-                <div key={subscription.id} className="border rounded-lg p-4">
-                  <div className="flex justify-between items-start">
-                    <div className="flex-1">
-                      <div className="flex items-center gap-3 mb-2">
-                        <h3 className="font-semibold">{subscription.plan_name}</h3>
-                        {getStatusBadge(subscription.status)}
-                      </div>
-                      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-                        <div>
-                          <p className="text-muted-foreground">Student</p>
-                          <p className="font-medium">{subscription.student_first_name} {subscription.student_last_name}</p>
-                        </div>
-                        <div>
-                          <p className="text-muted-foreground">Parent</p>
-                          <p className="font-medium">{subscription.parent_first_name} {subscription.parent_last_name}</p>
-                        </div>
-                        <div>
-                          <p className="text-muted-foreground">Price</p>
-                          <p className="font-medium">R{subscription.price_per_lesson} per {subscription.frequency}</p>
-                        </div>
-                        <div>
-                          <p className="text-muted-foreground">Start Date</p>
-                          <p className="font-medium">{new Date(subscription.start_date).toLocaleDateString()}</p>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+      {/* Subscribers */}
+      <section className="mt-10">
+        <h2 className="text-2xl font-medium">Subscribers</h2>
+        {subscriptions.length === 0 ? (
+          <p className="mt-4 rounded-2xl border border-dashed bg-card/50 px-6 py-12 text-center text-sm text-muted-foreground">
+            No one has subscribed yet.
+          </p>
+        ) : (
+          <div className="mt-4 overflow-x-auto rounded-2xl border bg-card shadow-card">
+            <table className="w-full min-w-[640px] text-sm">
+              <thead className="border-b text-left text-xs text-muted-foreground">
+                <tr>
+                  <th className="px-5 py-3 font-medium">Plan</th>
+                  <th className="px-5 py-3 font-medium">Student</th>
+                  <th className="px-5 py-3 font-medium">Parent</th>
+                  <th className="px-5 py-3 text-right font-medium">Price</th>
+                  <th className="px-5 py-3 font-medium">Started</th>
+                  <th className="px-5 py-3 font-medium">Status</th>
+                </tr>
+              </thead>
+              <tbody className="num divide-y">
+                {subscriptions.map((subscription) => (
+                  <tr key={subscription.id} className="transition-colors hover:bg-secondary/50">
+                    <td className="px-5 py-3.5 font-medium">{subscription.plan_name}</td>
+                    <td className="px-5 py-3.5">{subscription.student_first_name} {subscription.student_last_name}</td>
+                    <td className="px-5 py-3.5 text-muted-foreground">{subscription.parent_first_name} {subscription.parent_last_name}</td>
+                    <td className="px-5 py-3.5 text-right">{formatPlan(subscription.price_per_lesson)} <span className="text-muted-foreground">/ {subscription.frequency}</span></td>
+                    <td className="px-5 py-3.5 text-muted-foreground">{new Date(subscription.start_date).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</td>
+                    <td className="px-5 py-3.5">{getStatusBadge(subscription.status)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
     </div>
   )
 }

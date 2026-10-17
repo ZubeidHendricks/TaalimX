@@ -1,0 +1,75 @@
+name: TaalimX
+options:
+  bundleIdPrefix: za.co.taalimx
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+  developmentLanguage: en
+
+packages:
+  LiveKit:
+    url: https://github.com/livekit/client-sdk-swift
+    exactVersion: 2.17.0
+
+# Standard app settings are spelled out here rather than relying on XcodeGen's
+# setting presets, so the project builds the same with any XcodeGen install.
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    DEVELOPMENT_TEAM: ""
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    SDKROOT: iphoneos
+    LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks"
+    CLANG_ENABLE_MODULES: YES
+    ENABLE_PREVIEWS: YES
+    SWIFT_EMIT_LOC_STRINGS: YES
+  configs:
+    Debug:
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG
+      SWIFT_OPTIMIZATION_LEVEL: "-Onone"
+      GCC_OPTIMIZATION_LEVEL: "0"
+      ONLY_ACTIVE_ARCH: YES
+      ENABLE_TESTABILITY: YES
+      DEBUG_INFORMATION_FORMAT: dwarf
+    Release:
+      SWIFT_OPTIMIZATION_LEVEL: "-O"
+      SWIFT_COMPILATION_MODE: wholemodule
+      DEBUG_INFORMATION_FORMAT: dwarf-with-dsym
+      VALIDATE_PRODUCT: YES
+
+targets:
+  TaalimX:
+    type: application
+    platform: iOS
+    sources:
+      - path: TaalimX
+    dependencies:
+      - package: LiveKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: za.co.taalimx.app
+        PRODUCT_NAME: TaalimX
+        TARGETED_DEVICE_FAMILY: "1,2"
+        INFOPLIST_FILE: TaalimX/Resources/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        CODE_SIGN_STYLE: Automatic
+      configs:
+        Debug:
+          TAALIMX_API_URL: http://localhost:4000
+          TAALIMX_WEB_URL: http://localhost:3001
+        Release:
+          TAALIMX_API_URL: https://api.taalimx.co.za
+          TAALIMX_WEB_URL: https://taalimx.co.za
+
+schemes:
+  TaalimX:
+    build:
+      targets:
+        TaalimX: all
+    run:
+      config: Debug
+    archive:
+      config: Release

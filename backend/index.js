@@ -16,6 +16,8 @@ const uploadRoutes = require('./routes/uploads');
 const adminRoutes = require('./routes/admin');
 const searchRoutes = require('./routes/search');
 const subscriptionRoutes = require('./routes/subscriptions');
+const checkoutRoutes = require('./routes/checkout');
+const webhookRoutes = require('./routes/webhooks');
 
 const app = express();
 
@@ -27,20 +29,28 @@ app.use(cors({
 }));
 
 // Rate limiting
+// A signed-in page makes several calls, so 100/15min is tight; generous outside production.
+// RATE_LIMIT_MAX overrides. Email-sending auth routes keep their own stricter limiter.
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 100 // limit each IP to 100 requests per windowMs
+  max: Number(process.env.RATE_LIMIT_MAX) || (process.env.NODE_ENV === 'production' ? 300 : 5000),
+  standardHeaders: true,
+  legacyHeaders: false
 });
 app.use('/api/', limiter);
+
+// Payment provider webhooks need the raw body, so they're mounted before the JSON parser
+app.use('/api/webhooks', webhookRoutes);
 
 // Body parser middleware
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// Static files (for uploaded files)
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+// Uploaded documents are served through the authenticated /api/uploads/file/:name route
 
 // Routes
+app.use('/api/checkout', checkoutRoutes);
+app.use('/api/payment-methods', require('./routes/payment-methods'));
 app.use('/api/auth', authRoutes);
 app.use('/api/teachers', teacherRoutes);
 app.use('/api/parents', parentRoutes);
@@ -49,7 +59,9 @@ app.use('/api/classes', classRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/uploads', uploadRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/admin', require('./routes/admin-marketplace'));
 app.use('/api/search', searchRoutes);
+app.use('/api/notifications', require('./routes/notifications'));
 app.use('/api/subscriptions', subscriptionRoutes);
 
 // Health check endpoint
@@ -73,8 +85,14 @@ app.use((req, res) => {
 
 const PORT = process.env.PORT || 3000;
 
-app.listen(PORT, () => {
-  console.log(`TaalimX API server running on port ${PORT}`);
-});
+// Only bind a port when run directly, so tests can import the app
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`TaalimX API server running on port ${PORT}`);
+  });
+  // Card holds before pay-after classes and retries of failed charges
+  require('./services/billing').startScheduler();
+  require('./services/notifications').startScheduler();
+}
 
 module.exports = app;

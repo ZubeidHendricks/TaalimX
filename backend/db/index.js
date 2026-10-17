@@ -1,12 +1,14 @@
 const { Pool } = require('pg');
 const { Client } = require('pg');
 
+// Neon requires SSL; a local Postgres usually runs without it
+const isLocalDb = /@(localhost|127\.0\.0\.1)[:/]/.test(process.env.DATABASE_URL || '');
+const ssl = isLocalDb ? false : { rejectUnauthorized: false };
+
 // Use connection pooling for better performance
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
-  ssl: {
-    rejectUnauthorized: false // Required for Neon
-  },
+  ssl,
   max: 20, // Maximum number of clients in the pool
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 2000,
@@ -47,9 +49,7 @@ const testConnection = async () => {
   try {
     const client = new Client({
       connectionString: process.env.DATABASE_URL,
-      ssl: {
-        rejectUnauthorized: false
-      }
+      ssl
     });
     
     await client.connect();
@@ -67,5 +67,6 @@ module.exports = {
   query,
   transaction,
   pool,
-  testConnection
+  testConnection,
+  ssl
 };

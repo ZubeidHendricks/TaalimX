@@ -1,20 +1,23 @@
 'use client'
 
-import { useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { Suspense, useState } from 'react'
+import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/components/ui/use-toast'
-import { BookOpen } from 'lucide-react'
-import axios from 'axios'
+import { CheckCircle2 } from 'lucide-react'
+import { useAuth } from '@/contexts/AuthContext'
+import { apiError } from '@/lib/api'
+import { AuthShell, AuthNotice } from '../AuthShell'
 
-export default function SignIn() {
-  const router = useRouter()
+function SignInForm() {
+  const { login } = useAuth()
   const { toast } = useToast()
-  
+  const searchParams = useSearchParams()
+  const justReset = searchParams.get('reset') === '1'
+
   const [isLoading, setIsLoading] = useState(false)
   const [formData, setFormData] = useState({
     email: '',
@@ -26,87 +29,74 @@ export default function SignIn() {
     setIsLoading(true)
 
     try {
-      const response = await axios.post(`${process.env.NEXT_PUBLIC_API_URL}/api/auth/login`, formData)
-
-      // Store token in localStorage
-      localStorage.setItem('token', response.data.token)
-      localStorage.setItem('user', JSON.stringify(response.data.user))
-
-      toast({
-        title: 'Success',
-        description: 'Signed in successfully!',
-      })
-
-      // Redirect based on role
-      const userRole = response.data.user.role
-      if (userRole === 'teacher') {
-        router.push('/teacher/dashboard')
-      } else if (userRole === 'parent') {
-        router.push('/parent/dashboard')
-      } else if (userRole === 'admin') {
-        router.push('/admin/dashboard')
-      }
+      // Stores the session and redirects to the right dashboard
+      await login(formData.email, formData.password)
     } catch (error: any) {
       toast({
         title: 'Error',
-        description: error.response?.data?.error || 'Failed to sign in',
+        description: apiError(error, 'Failed to sign in'),
         variant: 'destructive'
       })
-    } finally {
       setIsLoading(false)
     }
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
-      <Card className="w-full max-w-md">
-        <CardHeader className="space-y-1">
-          <div className="flex items-center justify-center mb-4">
-            <BookOpen className="h-8 w-8 text-primary" />
-          </div>
-          <CardTitle className="text-2xl text-center">Sign in to TaalimX</CardTitle>
-          <CardDescription className="text-center">
-            Enter your email and password to access your account
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                placeholder="john@example.com"
-                value={formData.email}
-                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                required
-              />
-            </div>
+    <AuthShell title="Welcome back" subtitle="Sign in to see your lessons, teachers and payments.">
+      {justReset && (
+        <AuthNotice icon={<CheckCircle2 />}>Your password was updated. Sign in with your new password.</AuthNotice>
+      )}
+      <form onSubmit={handleSubmit} className="space-y-5">
+        <div className="space-y-2">
+          <Label htmlFor="email">Email</Label>
+          <Input
+            id="email"
+            type="email"
+            autoComplete="email"
+            placeholder="you@example.com"
+            value={formData.email}
+            onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+            required
+            autoFocus
+          />
+        </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
-              <Input
-                id="password"
-                type="password"
-                value={formData.password}
-                onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                required
-              />
-            </div>
-
-            <Button type="submit" className="w-full" disabled={isLoading}>
-              {isLoading ? 'Signing in...' : 'Sign in'}
-            </Button>
-          </form>
-
-          <div className="mt-4 text-center text-sm">
-            Don't have an account?{' '}
-            <Link href="/sign-up" className="text-primary hover:underline">
-              Sign up
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <Label htmlFor="password">Password</Label>
+            <Link href="/forgot-password" className="text-sm text-muted-foreground transition-colors hover:text-foreground">
+              Forgot password?
             </Link>
           </div>
-        </CardContent>
-      </Card>
-    </div>
+          <Input
+            id="password"
+            type="password"
+            autoComplete="current-password"
+            value={formData.password}
+            onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+            required
+          />
+        </div>
+
+        <Button type="submit" size="lg" className="w-full" disabled={isLoading}>
+          {isLoading ? 'Signing in…' : 'Sign in'}
+        </Button>
+      </form>
+
+      <p className="mt-8 border-t pt-6 text-sm text-muted-foreground">
+        New to TaalimX?{' '}
+        <Link href="/sign-up" className="font-medium text-foreground underline decoration-foreground/20 underline-offset-4 hover:decoration-foreground">
+          Create an account
+        </Link>
+      </p>
+    </AuthShell>
+  )
+}
+
+export default function SignIn() {
+  return (
+    <Suspense fallback={null}>
+      <SignInForm />
+    </Suspense>
   )
 }

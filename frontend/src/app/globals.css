@@ -3,49 +3,78 @@
 @tailwind utilities;
 
 @layer base {
+  /* Warm paper + ink-green palette. One accent (saffron) used sparingly for highlights. */
   :root {
-    --background: 0 0% 100%;
-    --foreground: 222.2 84% 4.9%;
+    --background: 40 33% 97%;
+    --foreground: 30 12% 10%;
     --card: 0 0% 100%;
-    --card-foreground: 222.2 84% 4.9%;
+    --card-foreground: 30 12% 10%;
     --popover: 0 0% 100%;
-    --popover-foreground: 222.2 84% 4.9%;
-    --primary: 158 64% 52%;
-    --primary-foreground: 0 0% 100%;
-    --secondary: 217.2 32.6% 17.5%;
-    --secondary-foreground: 210 40% 98%;
-    --muted: 210 40% 96.1%;
-    --muted-foreground: 215.4 16.3% 46.9%;
-    --accent: 210 40% 96.1%;
-    --accent-foreground: 222.2 47.4% 11.2%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
-    --ring: 158 64% 52%;
-    --radius: 0.5rem;
+    --popover-foreground: 30 12% 10%;
+    --primary: 163 64% 20%;
+    --primary-foreground: 40 33% 97%;
+    --primary-soft: 150 26% 92%;
+    --secondary: 38 30% 92%;
+    --secondary-foreground: 30 12% 10%;
+    --muted: 38 30% 93%;
+    --muted-foreground: 32 8% 40%;
+    --accent: 150 22% 93%;
+    --accent-foreground: 163 64% 18%;
+    --destructive: 4 70% 44%;
+    --destructive-soft: 6 80% 96%;
+    --destructive-foreground: 0 0% 100%;
+    --success: 152 58% 28%;
+    --success-soft: 145 40% 93%;
+    --success-foreground: 0 0% 100%;
+    --warning: 28 82% 38%;
+    --warning-soft: 40 90% 93%;
+    --warning-foreground: 0 0% 100%;
+    --info: 205 60% 36%;
+    --info-soft: 205 60% 95%;
+    --info-foreground: 0 0% 100%;
+    --gold: 38 72% 50%;
+    --gold-soft: 42 85% 92%;
+    --gold-foreground: 30 12% 10%;
+    --border: 36 20% 87%;
+    --input: 36 18% 82%;
+    --ring: 163 64% 26%;
+    --radius: 0.75rem;
   }
 
   .dark {
-    --background: 222.2 84% 4.9%;
-    --foreground: 210 40% 98%;
-    --card: 222.2 84% 4.9%;
-    --card-foreground: 210 40% 98%;
-    --popover: 222.2 84% 4.9%;
-    --popover-foreground: 210 40% 98%;
-    --primary: 158 64% 52%;
-    --primary-foreground: 222.2 47.4% 11.2%;
-    --secondary: 217.2 32.6% 17.5%;
-    --secondary-foreground: 210 40% 98%;
-    --muted: 217.2 32.6% 17.5%;
-    --muted-foreground: 215 20.2% 65.1%;
-    --accent: 217.2 32.6% 17.5%;
-    --accent-foreground: 210 40% 98%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 217.2 32.6% 17.5%;
-    --input: 217.2 32.6% 17.5%;
-    --ring: 158 64% 52%;
+    --background: 160 14% 7%;
+    --foreground: 40 25% 94%;
+    --card: 160 12% 10%;
+    --card-foreground: 40 25% 94%;
+    --popover: 160 12% 10%;
+    --popover-foreground: 40 25% 94%;
+    --primary: 152 40% 62%;
+    --primary-foreground: 160 14% 7%;
+    --primary-soft: 158 25% 16%;
+    --secondary: 160 8% 15%;
+    --secondary-foreground: 40 25% 94%;
+    --muted: 160 8% 14%;
+    --muted-foreground: 38 10% 64%;
+    --accent: 158 20% 16%;
+    --accent-foreground: 152 40% 72%;
+    --destructive: 4 72% 60%;
+    --destructive-soft: 4 40% 16%;
+    --destructive-foreground: 0 0% 100%;
+    --success: 150 45% 55%;
+    --success-soft: 150 30% 14%;
+    --success-foreground: 160 14% 7%;
+    --warning: 36 85% 60%;
+    --warning-soft: 36 40% 15%;
+    --warning-foreground: 160 14% 7%;
+    --info: 205 70% 65%;
+    --info-soft: 205 40% 15%;
+    --info-foreground: 160 14% 7%;
+    --gold: 40 80% 60%;
+    --gold-soft: 40 40% 15%;
+    --gold-foreground: 160 14% 7%;
+    --border: 160 8% 18%;
+    --input: 160 8% 22%;
+    --ring: 152 40% 62%;
   }
 }
 
@@ -53,7 +82,84 @@
   * {
     @apply border-border;
   }
-  body {
-    @apply bg-background text-foreground;
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
   }
+  body {
+    @apply bg-background text-foreground font-sans;
+    font-feature-settings: "cv11", "ss01";
+  }
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+    font-optical-sizing: auto;
+    font-variation-settings: "SOFT" 50;
+    letter-spacing: -0.022em;
+  }
+  h4, h5, h6 { letter-spacing: -0.01em; }
+  ::selection { background: hsl(var(--gold-soft)); color: hsl(var(--foreground)); }
+}
+
+@layer components {
+  /* Small uppercase label above a heading */
+  .eyebrow {
+    @apply text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground;
+  }
+  /* Page shell for signed-in screens */
+  .page {
+    @apply container py-8 md:py-12;
+  }
+  .page-title {
+    @apply font-display text-3xl font-medium tracking-display md:text-4xl;
+  }
+  .page-subtitle {
+    @apply mt-2 text-base text-muted-foreground;
+  }
+  /* Tabular figures for money and times */
+  .num { font-variant-numeric: tabular-nums; }
+  /* Eight-point star (khatam) lattice, drawn in the current text colour */
+  .bg-khatam {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'%3E%3Cg fill='none' stroke='%23000' stroke-width='1'%3E%3Cpath d='M28 10l5.3 12.7L46 28l-12.7 5.3L28 46l-5.3-12.7L10 28l12.7-5.3z'/%3E%3Cpath d='M15.3 15.3h25.4v25.4H15.3z'/%3E%3C/g%3E%3C/svg%3E");
+    background-size: 56px 56px;
+  }
+}
+
+/* Motion: ease-out and spring-like curves only (never linear); disabled for reduced motion */
+@layer utilities {
+  .ease-spring { transition-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1); }
+  .ease-out-expo { transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1); }
+  .animate-pop-in { animation: pop-in 420ms cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+  .animate-rise-in { animation: rise-in 360ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .animate-draw-check { stroke-dasharray: 48; stroke-dashoffset: 48; animation: draw-check 520ms 180ms cubic-bezier(0.65, 0, 0.35, 1) forwards; }
+  .animate-ring-grow { animation: ring-grow 520ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .skeleton {
+    background: linear-gradient(90deg, hsl(var(--muted)) 0%, hsl(var(--muted) / 0.45) 50%, hsl(var(--muted)) 100%);
+    background-size: 200% 100%;
+    animation: shimmer 1.4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+}
+
+@keyframes pop-in {
+  from { opacity: 0; transform: scale(0.6); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes draw-check { to { stroke-dashoffset: 0; } }
+@keyframes ring-grow {
+  from { transform: scale(0.4); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+@keyframes shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-pop-in, .animate-rise-in, .animate-ring-grow { animation: none; }
+  .animate-draw-check { animation: none; stroke-dashoffset: 0; }
+  .skeleton { animation: none; }
 }

@@ -1,23 +1,21 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useToast } from '@/components/ui/use-toast'
-import { 
-  DollarSign, 
-  TrendingUp, 
-  Calendar,
-  Download,
-  CreditCard,
-  CheckCircle,
-  Clock,
-  AlertCircle
-} from 'lucide-react'
+import { Download } from 'lucide-react'
+import { SkeletonRows } from '@/components/motion/Skeleton'
+import { formatMoney, formatMoneyCompact } from '@/lib/money'
+import { api } from '@/lib/api'
+import { ymdLocal } from '@/lib/time'
+import { earningsByMonth, WalletSummary } from '@/lib/earnings'
+import { cn } from '@/lib/utils'
 import axios from 'axios'
 import { format } from 'date-fns'
 import {
@@ -27,8 +25,7 @@ import {
   YAxis,
   CartesianGrid,
   Tooltip,
-  ResponsiveContainer,
-  Legend
+  ResponsiveContainer
 } from 'recharts'
 
 interface MonthlyEarning {
@@ -42,12 +39,14 @@ interface MonthlyEarning {
 interface Payment {
   id: number
   amount: number
-  payment_date: string
-  status: 'pending' | 'completed' | 'failed'
+  currency: string
+  payment_date: string | null
+  created_at: string
+  status: 'pending' | 'completed' | 'failed' | 'cancelled' | 'refunded'
   subject: string
   student_first_name: string
   student_last_name: string
-  class_date: string
+  start_time: string
 }
 
 export default function TeacherEarnings() {
@@ -55,6 +54,7 @@ export default function TeacherEarnings() {
   const { toast } = useToast()
   const [monthlyEarnings, setMonthlyEarnings] = useState<MonthlyEarning[]>([])
   const [payments, setPayments] = useState<Payment[]>([])
+  const [wallet, setWallet] = useState<WalletSummary | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [filters, setFilters] = useState({
     startDate: '',
@@ -84,11 +84,12 @@ export default function TeacherEarnings() {
         }
       )
       setMonthlyEarnings(earningsResponse.data)
+      setWallet(await api.get<WalletSummary>('/api/teachers/wallet').catch(() => null))
 
       // Fetch payment history
       const params = new URLSearchParams()
       Object.entries(filters).forEach(([key, value]) => {
-        if (value) params.append(key, value)
+        if (value && value !== 'all') params.append(key, value)
       })
 
       const paymentsResponse = await axios.get(
@@ -97,13 +98,15 @@ export default function TeacherEarnings() {
           headers: { Authorization: `Bearer ${token}` }
         }
       )
-      setPayments(paymentsResponse.data)
+      // The API returns { payments, pagination }
+      const history = paymentsResponse.data
+      setPayments(Array.isArray(history) ? history : history?.payments || [])
 
       setIsLoading(false)
     } catch (error) {
       toast({
-        title: 'Error',
-        description: 'Failed to fetch earnings data',
+        title: 'Couldn’t load earnings',
+        description: 'Check your connection and try again.',
         variant: 'destructive'
       })
       setIsLoading(false)
@@ -118,15 +121,23 @@ export default function TeacherEarnings() {
     fetchEarningsData()
   }
 
+  const currency = wallet?.currency || 'USD'
+  const fm = (v: string | number) => formatMoney(v, currency)
+
+  // Month ('YYYY-MM', in the teacher's own timezone) -> paid/pending, in the current currency only
+  const months = earningsByMonth(wallet?.earnings || [], currency)
+  const monthName = (ym: string, pattern: string) => format(new Date(`${ym}-01T12:00:00`), pattern)
+
   const downloadEarningsCsv = () => {
     // Create CSV content
-    const headers = ['Month', 'Lessons', 'Total Earned', 'Paid Amount', 'Pending Amount']
-    const rows = monthlyEarnings.map(earning => [
-      format(new Date(earning.month), 'MMMM yyyy'),
-      earning.lesson_count,
-      `R${parseFloat(earning.total_earned).toFixed(2)}`,
-      `R${parseFloat(earning.paid_amount).toFixed(2)}`,
-      `R${parseFloat(earning.pending_amount).toFixed(2)}`
+    const headers = ['Month', 'Lessons', 'Currency', 'Total Earned', 'Paid Amount', 'Pending Amount']
+    const rows = months.map(([ym, m]) => [
+      monthName(ym, 'MMMM yyyy'),
+      m.lessons,
+      currency,
+      (m.paid + m.pending).toFixed(2),
+      m.paid.toFixed(2),
+      m.pending.toFixed(2)
     ])
     
     const csvContent = [
@@ -147,254 +158,172 @@ export default function TeacherEarnings() {
   }
 
   // Format data for chart
-  const chartData = monthlyEarnings.map(earning => ({
-    name: format(new Date(earning.month), 'MMM yyyy'),
-    Paid: parseFloat(earning.paid_amount),
-    Pending: parseFloat(earning.pending_amount)
-  })).reverse().slice(0, 6) // Show last 6 months
+  const chartData = months.slice(0, 6).reverse().map(([ym, m]) => ({ // Show last 6 months
+    name: monthName(ym, 'MMM yyyy'),
+    Paid: m.paid,
+    Pending: m.pending
+  }))
 
-  // Calculate summary statistics
-  const totalEarned = monthlyEarnings.reduce(
-    (sum, earning) => sum + parseFloat(earning.total_earned), 0
-  ).toFixed(2)
-  
-  const totalPending = monthlyEarnings.reduce(
-    (sum, earning) => sum + parseFloat(earning.pending_amount), 0
-  ).toFixed(2)
-  
-  const totalLessons = monthlyEarnings.reduce(
-    (sum, earning) => sum + earning.lesson_count, 0
-  )
+  // Summary statistics (in the current currency)
+  const t = wallet?.totals
+  const totalEarned = t ? Number(t.held) + Number(t.available) + Number(t.in_payout) + Number(t.paid_out) : 0
+  const totalPending = t ? Number(t.held) + Number(t.available) + Number(t.in_payout) : 0
+  const lessonsInCurrency = months.reduce((sum, [, m]) => sum + m.lessons, 0)
+  const totalLessons = monthlyEarnings.reduce((sum, earning) => sum + Number(earning.lesson_count), 0)
+  const currentMonth = months.find(([ym]) => ym === ymdLocal().slice(0, 7))?.[1]
 
-  // Get current month earnings
-  const currentMonth = new Date().toISOString().substring(0, 7) // YYYY-MM format
-  const currentMonthEarnings = monthlyEarnings.find(
-    earning => earning.month.startsWith(currentMonth)
-  )
+  const stats = [
+    { label: 'Total earned', value: fm(totalEarned), note: `${totalLessons} lessons completed` },
+    { label: 'This month', value: fm(currentMonth ? currentMonth.paid + currentMonth.pending : 0), note: `${currentMonth?.lessons || 0} lessons` },
+    { label: 'Waiting to be paid out', value: fm(totalPending), note: 'Paid out in the next run' },
+    { label: 'Average per lesson', value: fm(lessonsInCurrency > 0 ? totalEarned / lessonsInCurrency : 0), note: 'After platform fee' },
+  ]
+
+  const paymentBadge = (status: Payment['status']) =>
+    status === 'completed' ? <Badge variant="success">Paid</Badge>
+      : status === 'pending' ? <Badge variant="warning">Pending</Badge>
+      : status === 'cancelled' || status === 'refunded' ? <Badge variant="secondary" className="capitalize">{status}</Badge>
+      : <Badge variant="destructive">Failed</Badge>
 
   return (
-    <div className="container mx-auto px-4 py-8">
-      <h1 className="text-3xl font-bold mb-8">Earnings Dashboard</h1>
-
-      {/* Earnings Summary Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Total Earnings</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">
-              R{totalEarned}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {totalLessons} lessons completed
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Current Month</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">
-              R{currentMonthEarnings?.total_earned || '0.00'}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {currentMonthEarnings?.lesson_count || 0} lessons this month
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Pending Payments</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">
-              R{totalPending}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Will be processed soon
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Average Per Lesson</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">
-              R{totalLessons > 0 ? (parseFloat(totalEarned) / totalLessons).toFixed(2) : '0.00'}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Average price per lesson
-            </p>
-          </CardContent>
-        </Card>
+    <div className="page">
+      <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+        <div>
+          <h1 className="page-title">Earnings</h1>
+          <p className="page-subtitle">What you&rsquo;ve earned from completed lessons, month by month.</p>
+        </div>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={downloadEarningsCsv} disabled={months.length === 0}>
+            <Download /> Export CSV
+          </Button>
+          <Button asChild>
+            <Link href="/teacher/payouts">Payouts</Link>
+          </Button>
+        </div>
       </div>
 
-      {/* Earnings Chart */}
-      <Card className="mb-8">
-        <CardHeader>
-          <CardTitle>Monthly Earnings Trend</CardTitle>
-          <CardDescription>Past 6 months of earnings</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="h-80">
+      <dl className="mt-8 grid overflow-hidden rounded-2xl border bg-card shadow-card sm:grid-cols-2 lg:grid-cols-4">
+        {stats.map((stat, i) => (
+          <div key={stat.label} className={cn('p-6', i > 0 && 'border-t sm:border-t-0', i % 2 === 1 && 'sm:border-l', i >= 2 && 'sm:border-t lg:border-t-0', i > 0 && 'lg:border-l')}>
+            <dt className="text-sm text-muted-foreground">{stat.label}</dt>
+            <dd className="num mt-2 font-display text-3xl font-medium tracking-display">{stat.value}</dd>
+            <p className="num mt-1 text-xs text-muted-foreground">{stat.note}</p>
+          </div>
+        ))}
+      </dl>
+      {!!wallet?.otherCurrencies?.length && (
+        <p className="mt-3 text-xs text-muted-foreground">
+          Shown in {currency}. You also have earnings in {wallet.otherCurrencies.map(o => o.currency).join(', ')}; see{' '}
+          <Link href="/teacher/payouts" className="font-medium text-foreground underline underline-offset-4">Payouts</Link>.
+        </p>
+      )}
+
+      {/* Chart */}
+      <section className="mt-8 rounded-2xl border bg-card p-6 shadow-card">
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
+          <div>
+            <h2 className="text-xl font-medium">Last six months</h2>
+            <p className="mt-0.5 text-sm text-muted-foreground">Paid out and still pending, per month, in {currency}</p>
+          </div>
+          <div className="flex items-center gap-4 text-xs text-muted-foreground">
+            <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-primary" /> Paid out</span>
+            <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-gold" /> Pending</span>
+          </div>
+        </div>
+        {chartData.length === 0 ? (
+          <p className="mt-6 rounded-xl border border-dashed py-14 text-center text-sm text-muted-foreground">
+            Your chart fills in after your first completed lesson.
+          </p>
+        ) : (
+          <div className="mt-6 h-72">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={chartData}
-                margin={{
-                  top: 20,
-                  right: 30,
-                  left: 20,
-                  bottom: 5,
-                }}
-              >
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="name" />
-                <YAxis />
-                <Tooltip 
-                  formatter={(value) => [`R${value}`, '']}
-                  labelFormatter={(label) => `Month: ${label}`}
+              <BarChart data={chartData} margin={{ top: 4, right: 4, left: -8, bottom: 0 }} barCategoryGap="30%" maxBarSize={56}>
+                <CartesianGrid vertical={false} stroke="hsl(var(--border))" />
+                <XAxis dataKey="name" tickLine={false} axisLine={false} tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }} />
+                <YAxis tickLine={false} axisLine={false} width={56} tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 12 }}
+                  tickFormatter={(v) => formatMoneyCompact(Number(v), currency)} />
+                <Tooltip
+                  cursor={{ fill: 'hsl(var(--secondary))' }}
+                  contentStyle={{ borderRadius: 12, border: '1px solid hsl(var(--border))', boxShadow: '0 12px 32px -12px rgba(0,0,0,.18)', fontSize: 13 }}
+                  formatter={(value, name) => [fm(Number(value)), name === 'Paid' ? 'Paid out' : 'Pending']}
                 />
-                <Legend />
-                <Bar dataKey="Paid" fill="#10b981" stackId="a" />
-                <Bar dataKey="Pending" fill="#f59e0b" stackId="a" />
+                <Bar dataKey="Paid" fill="hsl(var(--primary))" stackId="a" />
+                <Bar dataKey="Pending" fill="hsl(var(--gold))" stackId="a" radius={[6, 6, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
-          <div className="flex justify-end mt-4">
-            <Button 
-              variant="outline" 
-              size="sm" 
-              onClick={downloadEarningsCsv}
-            >
-              <Download className="mr-2 h-4 w-4" />
-              Download CSV
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
+        )}
+      </section>
 
-      {/* Payment History */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Payment History</CardTitle>
-          <CardDescription>Detailed view of your payments</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {/* Filters */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-            <div className="space-y-2">
-              <Label htmlFor="status">Status</Label>
-              <Select 
-                value={filters.status}
-                onValueChange={(value) => handleFilterChange('status', value)}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="All statuses" />
-                </SelectTrigger>
+      {/* Payment history */}
+      <section className="mt-10">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          <div>
+            <h2 className="text-2xl font-medium">Lesson payments</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Every payment for a lesson you taught.</p>
+          </div>
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="w-full space-y-1.5 sm:w-40">
+              <Label htmlFor="status" className="text-xs text-muted-foreground">Status</Label>
+              <Select value={filters.status} onValueChange={(value) => handleFilterChange('status', value)}>
+                <SelectTrigger id="status"><SelectValue placeholder="All statuses" /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">All statuses</SelectItem>
-                  <SelectItem value="completed">Completed</SelectItem>
+                  <SelectItem value="all">All statuses</SelectItem>
+                  <SelectItem value="completed">Paid</SelectItem>
                   <SelectItem value="pending">Pending</SelectItem>
                   <SelectItem value="failed">Failed</SelectItem>
                 </SelectContent>
               </Select>
             </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="startDate">Start Date</Label>
-              <Input
-                id="startDate"
-                type="date"
-                value={filters.startDate}
-                onChange={(e) => handleFilterChange('startDate', e.target.value)}
-              />
+            <div className="flex-1 space-y-1.5 sm:w-40 sm:flex-none">
+              <Label htmlFor="startDate" className="text-xs text-muted-foreground">From</Label>
+              <Input id="startDate" type="date" value={filters.startDate} onChange={(e) => handleFilterChange('startDate', e.target.value)} />
             </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="endDate">End Date</Label>
-              <Input
-                id="endDate"
-                type="date"
-                value={filters.endDate}
-                onChange={(e) => handleFilterChange('endDate', e.target.value)}
-              />
+            <div className="flex-1 space-y-1.5 sm:w-40 sm:flex-none">
+              <Label htmlFor="endDate" className="text-xs text-muted-foreground">To</Label>
+              <Input id="endDate" type="date" value={filters.endDate} onChange={(e) => handleFilterChange('endDate', e.target.value)} />
             </div>
+            <Button variant="outline" className="h-11" onClick={handleApplyFilters}>Apply</Button>
           </div>
+        </div>
 
-          <Button className="mb-6" onClick={handleApplyFilters}>
-            Apply Filters
-          </Button>
-
-          {/* Payment List */}
+        <div className="mt-5">
           {isLoading ? (
-            <div className="flex justify-center items-center h-64">
-              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
-            </div>
+            <SkeletonRows rows={5} />
           ) : payments.length === 0 ? (
-            <p className="text-center text-muted-foreground py-8">No payments found matching your filters.</p>
+            <p className="rounded-2xl border border-dashed bg-card/50 py-14 text-center text-sm text-muted-foreground">
+              No payments match these filters.
+            </p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full">
+            <div className="overflow-x-auto rounded-2xl border bg-card shadow-card">
+              <table className="w-full min-w-[640px] text-sm">
                 <thead>
-                  <tr className="border-b">
-                    <th className="text-left py-3 px-2 font-medium">Date</th>
-                    <th className="text-left py-3 px-2 font-medium">Student</th>
-                    <th className="text-left py-3 px-2 font-medium">Subject</th>
-                    <th className="text-left py-3 px-2 font-medium">Class Date</th>
-                    <th className="text-left py-3 px-2 font-medium">Amount</th>
-                    <th className="text-left py-3 px-2 font-medium">Status</th>
+                  <tr className="border-b text-left text-xs text-muted-foreground">
+                    <th className="px-5 py-3 font-medium">Paid on</th>
+                    <th className="px-5 py-3 font-medium">Student</th>
+                    <th className="px-5 py-3 font-medium">Subject</th>
+                    <th className="px-5 py-3 font-medium">Lesson date</th>
+                    <th className="px-5 py-3 text-right font-medium">Amount</th>
+                    <th className="px-5 py-3 font-medium">Status</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="num divide-y">
                   {payments.map((payment) => (
-                    <tr key={payment.id} className="border-b hover:bg-muted/50">
-                      <td className="py-3 px-2">
-                        {format(new Date(payment.payment_date), 'PPP')}
-                      </td>
-                      <td className="py-3 px-2">
-                        {payment.student_first_name} {payment.student_last_name}
-                      </td>
-                      <td className="py-3 px-2">
-                        {payment.subject}
-                      </td>
-                      <td className="py-3 px-2">
-                        {format(new Date(payment.class_date), 'PPP')}
-                      </td>
-                      <td className="py-3 px-2 font-medium">
-                        R{payment.amount.toFixed(2)}
-                      </td>
-                      <td className="py-3 px-2">
-                        {payment.status === 'completed' ? (
-                          <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800">
-                            <CheckCircle className="h-3 w-3 mr-1" />
-                            Completed
-                          </span>
-                        ) : payment.status === 'pending' ? (
-                          <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800">
-                            <Clock className="h-3 w-3 mr-1" />
-                            Pending
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-red-100 text-red-800">
-                            <AlertCircle className="h-3 w-3 mr-1" />
-                            Failed
-                          </span>
-                        )}
-                      </td>
+                    <tr key={payment.id} className="transition-colors hover:bg-secondary/50">
+                      <td className="px-5 py-3.5 text-muted-foreground">{format(new Date(payment.payment_date || payment.created_at), 'd MMM yyyy')}</td>
+                      <td className="px-5 py-3.5 font-medium">{payment.student_first_name} {payment.student_last_name}</td>
+                      <td className="px-5 py-3.5">{payment.subject}</td>
+                      <td className="px-5 py-3.5 text-muted-foreground">{format(new Date(payment.start_time), 'd MMM yyyy')}</td>
+                      <td className="px-5 py-3.5 text-right font-medium">{formatMoney(payment.amount, payment.currency)}</td>
+                      <td className="px-5 py-3.5">{paymentBadge(payment.status)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </section>
     </div>
   )
 }

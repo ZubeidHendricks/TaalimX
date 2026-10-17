@@ -4,13 +4,15 @@ import { useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { useToast } from '@/components/ui/use-toast'
-import { BookOpen } from 'lucide-react'
+import { Check, GraduationCap, Users } from 'lucide-react'
+import { AuthShell } from '../AuthShell'
+import { cn } from '@/lib/utils'
 import axios from 'axios'
+import { deviceTimezone } from '@/lib/time'
 
 export default function SignUp() {
   const router = useRouter()
@@ -49,7 +51,9 @@ export default function SignUp() {
         role: formData.role,
         firstName: formData.firstName,
         lastName: formData.lastName,
-        phoneNumber: formData.phoneNumber
+        phoneNumber: formData.phoneNumber,
+        // Lets the API send emails and WhatsApp reminders in this person's local time
+        timezone: deviceTimezone()
       })
 
       // Store token in localStorage
@@ -65,7 +69,7 @@ export default function SignUp() {
       if (formData.role === 'teacher') {
         router.push('/teacher/onboarding')
       } else {
-        router.push('/parent/dashboard')
+        router.push('/parent/onboarding')
       }
     } catch (error: any) {
       toast({
@@ -78,138 +82,142 @@ export default function SignUp() {
     }
   }
 
+  const roles = [
+    { value: 'parent', title: 'I’m a parent', body: 'Book lessons for my children', icon: Users },
+    { value: 'teacher', title: 'I’m a teacher', body: 'Apply to teach on TaalimX', icon: GraduationCap },
+  ]
+
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
-      <Card className="w-full max-w-md">
-        <CardHeader className="space-y-1">
-          <div className="flex items-center justify-center mb-4">
-            <BookOpen className="h-8 w-8 text-primary" />
-          </div>
-          <CardTitle className="text-2xl text-center">Create an account</CardTitle>
-          <CardDescription className="text-center">
-            Choose your account type to get started with TaalimX
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-2">
-              <Label>Account Type</Label>
-              <RadioGroup
-                value={formData.role}
-                onValueChange={(value) => setFormData({ ...formData, role: value })}
-                className="grid grid-cols-2 gap-4"
-              >
-                <div>
-                  <RadioGroupItem
-                    value="parent"
-                    id="parent"
-                    className="peer sr-only"
-                  />
+    <AuthShell
+      title="Create your account"
+      subtitle="It takes about two minutes. You can add your children or your teaching details next."
+      aside={formData.role === 'teacher'
+        ? <>Teach the Qur&rsquo;an on your own hours, and get paid for every lesson.</>
+        : <>Find a teacher your child will look forward to seeing every week.</>}
+    >
+      <form onSubmit={handleSubmit} className="space-y-5">
+        <fieldset className="space-y-2">
+          <legend className="mb-2 text-sm font-medium leading-none">I&rsquo;m signing up as</legend>
+          <RadioGroup
+            value={formData.role}
+            onValueChange={(value) => setFormData({ ...formData, role: value })}
+            className="grid grid-cols-2 gap-3"
+          >
+            {roles.map(({ value, title, body, icon: Icon }) => {
+              const selected = formData.role === value
+              return (
+                <div key={value}>
+                  <RadioGroupItem value={value} id={value} className="peer sr-only" />
                   <Label
-                    htmlFor="parent"
-                    className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary"
+                    htmlFor={value}
+                    className={cn(
+                      'relative flex h-full cursor-pointer flex-col gap-3 rounded-xl border bg-card p-4 transition-[border-color,box-shadow,background-color] duration-150',
+                      'hover:border-foreground/25 peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2',
+                      selected && 'border-primary bg-primary-soft/40 shadow-[0_0_0_1px_hsl(var(--primary))] hover:border-primary'
+                    )}
                   >
-                    Parent
+                    <span className={cn('flex h-9 w-9 items-center justify-center rounded-full transition-colors', selected ? 'bg-primary text-primary-foreground' : 'bg-secondary text-foreground/70')}>
+                      <Icon className="h-4 w-4" />
+                    </span>
+                    <span>
+                      <span className="block text-[15px] font-semibold">{title}</span>
+                      <span className="mt-0.5 block text-[13px] font-normal leading-snug text-muted-foreground">{body}</span>
+                    </span>
+                    <span className={cn('absolute right-3 top-3 flex h-5 w-5 items-center justify-center rounded-full border transition-all', selected ? 'border-primary bg-primary text-primary-foreground' : 'border-input bg-card')}>
+                      {selected && <Check className="h-3 w-3" strokeWidth={3} />}
+                    </span>
                   </Label>
                 </div>
-                <div>
-                  <RadioGroupItem
-                    value="teacher"
-                    id="teacher"
-                    className="peer sr-only"
-                  />
-                  <Label
-                    htmlFor="teacher"
-                    className="flex flex-col items-center justify-between rounded-md border-2 border-muted bg-popover p-4 hover:bg-accent hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary"
-                  >
-                    Teacher
-                  </Label>
-                </div>
-              </RadioGroup>
-            </div>
+              )
+            })}
+          </RadioGroup>
+        </fieldset>
 
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="firstName">First Name</Label>
-                <Input
-                  id="firstName"
-                  placeholder="John"
-                  value={formData.firstName}
-                  onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
-                  required
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="lastName">Last Name</Label>
-                <Input
-                  id="lastName"
-                  placeholder="Doe"
-                  value={formData.lastName}
-                  onChange={(e) => setFormData({ ...formData, lastName: e.target.value })}
-                  required
-                />
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                placeholder="john@example.com"
-                value={formData.email}
-                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                required
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="phoneNumber">Phone Number</Label>
-              <Input
-                id="phoneNumber"
-                type="tel"
-                placeholder="+1234567890"
-                value={formData.phoneNumber}
-                onChange={(e) => setFormData({ ...formData, phoneNumber: e.target.value })}
-                required
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
-              <Input
-                id="password"
-                type="password"
-                value={formData.password}
-                onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                required
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="confirmPassword">Confirm Password</Label>
-              <Input
-                id="confirmPassword"
-                type="password"
-                value={formData.confirmPassword}
-                onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
-                required
-              />
-            </div>
-
-            <Button type="submit" className="w-full" disabled={isLoading}>
-              {isLoading ? 'Creating account...' : 'Create account'}
-            </Button>
-          </form>
-
-          <div className="mt-4 text-center text-sm">
-            Already have an account?{' '}
-            <Link href="/sign-in" className="text-primary hover:underline">
-              Sign in
-            </Link>
+        <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-2">
+            <Label htmlFor="firstName">First name</Label>
+            <Input
+              id="firstName"
+              autoComplete="given-name"
+              value={formData.firstName}
+              onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
+              required
+            />
           </div>
-        </CardContent>
-      </Card>
-    </div>
+          <div className="space-y-2">
+            <Label htmlFor="lastName">Last name</Label>
+            <Input
+              id="lastName"
+              autoComplete="family-name"
+              value={formData.lastName}
+              onChange={(e) => setFormData({ ...formData, lastName: e.target.value })}
+              required
+            />
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="email">Email</Label>
+          <Input
+            id="email"
+            type="email"
+            autoComplete="email"
+            placeholder="you@example.com"
+            value={formData.email}
+            onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+            required
+          />
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="phoneNumber">Mobile number</Label>
+          <Input
+            id="phoneNumber"
+            type="tel"
+            autoComplete="tel"
+            placeholder="Include your country code"
+            value={formData.phoneNumber}
+            onChange={(e) => setFormData({ ...formData, phoneNumber: e.target.value })}
+            required
+          />
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-2">
+            <Label htmlFor="password">Password</Label>
+            <Input
+              id="password"
+              type="password"
+              autoComplete="new-password"
+              value={formData.password}
+              onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+              required
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="confirmPassword">Confirm password</Label>
+            <Input
+              id="confirmPassword"
+              type="password"
+              autoComplete="new-password"
+              value={formData.confirmPassword}
+              onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
+              required
+            />
+          </div>
+        </div>
+
+        <Button type="submit" size="lg" className="w-full" disabled={isLoading}>
+          {isLoading ? 'Creating account…' : 'Create account'}
+        </Button>
+      </form>
+
+      <p className="mt-8 border-t pt-6 text-sm text-muted-foreground">
+        Already have an account?{' '}
+        <Link href="/sign-in" className="font-medium text-foreground underline decoration-foreground/20 underline-offset-4 hover:decoration-foreground">
+          Sign in
+        </Link>
+      </p>
+    </AuthShell>
   )
 }

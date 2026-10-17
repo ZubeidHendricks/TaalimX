@@ -4,12 +4,12 @@ const { pool } = require('../db');
 
 describe('Auth Endpoints', () => {
   beforeAll(async () => {
-    // Setup test database
-    // You might want to run migrations here or set up test data
+    // Tests register fixed emails, so remove leftovers from previous runs
+    await pool.query("DELETE FROM users WHERE email IN ('testparent@example.com', 'testteacher@example.com')");
   });
 
   afterAll(async () => {
-    // Clean up test data
+    await pool.query("DELETE FROM users WHERE email IN ('testparent@example.com', 'testteacher@example.com')");
     await pool.end();
   });
 

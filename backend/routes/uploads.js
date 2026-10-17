@@ -73,7 +73,7 @@ router.post('/teacher-documents', auth, authorize('teacher'), upload.single('fil
     }
 
     const teacherId = teacherResult.rows[0].id;
-    const fileUrl = `/uploads/${req.file.filename}`;
+    const fileUrl = `/api/uploads/file/${req.file.filename}`;
 
     // Update teacher record with file URL
     let updateQuery;
@@ -100,6 +100,32 @@ router.post('/teacher-documents', auth, authorize('teacher'), upload.single('fil
   } catch (error) {
     console.error('Error uploading file:', error);
     res.status(500).json({ error: 'Failed to upload file' });
+  }
+});
+
+// Download a teacher document. These are identity documents, so they are only
+// served to admins and to the teacher who uploaded them (never as public static files).
+router.get('/file/:filename', auth, async (req, res) => {
+  try {
+    const filename = path.basename(req.params.filename);
+    const storedPaths = [`/uploads/${filename}`, `/api/uploads/file/${filename}`];
+    const owner = await query(
+      `SELECT user_id FROM teachers
+       WHERE cv_url = ANY($1) OR id_document_url = ANY($1) OR police_clearance_url = ANY($1)`,
+      [storedPaths]
+    );
+    if (owner.rows.length === 0) {
+      return res.status(404).json({ error: 'File not found' });
+    }
+    if (req.user.role !== 'admin' && owner.rows[0].user_id !== req.user.id) {
+      return res.status(403).json({ error: 'Access denied' });
+    }
+    res.sendFile(path.join(uploadDir, filename), (err) => {
+      if (err && !res.headersSent) res.status(404).json({ error: 'File not found' });
+    });
+  } catch (error) {
+    console.error('Error serving file:', error);
+    res.status(500).json({ error: 'Failed to fetch file' });
   }
 });
 

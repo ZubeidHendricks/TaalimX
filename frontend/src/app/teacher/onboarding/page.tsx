@@ -3,12 +3,11 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/components/ui/use-toast'
-import { Progress } from '@/components/ui/progress'
-import { Upload, CheckCircle } from 'lucide-react'
+import { Upload, CheckCircle, Plus, ArrowRight } from 'lucide-react'
+import { cn } from '@/lib/utils'
 import axios from 'axios'
 
 interface StepProps {
@@ -44,7 +43,6 @@ export default function TeacherOnboarding() {
   })
 
   const totalSteps = 4
-  const progress = (currentStep / totalSteps) * 100
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>, fileType: keyof typeof files) => {
     if (e.target.files && e.target.files[0]) {
@@ -138,15 +136,15 @@ export default function TeacherOnboarding() {
       }
 
       toast({
-        title: 'Success',
-        description: 'Your profile has been submitted for review!',
+        title: 'Application sent',
+        description: 'We’ll be in touch about your interview.',
       })
 
       router.push('/teacher/dashboard')
     } catch (error: any) {
       toast({
-        title: 'Error',
-        description: error.response?.data?.error || 'Failed to submit profile',
+        title: 'Couldn’t send your application',
+        description: error.response?.data?.error || 'Please check your details and try again.',
         variant: 'destructive'
       })
     } finally {
@@ -154,255 +152,226 @@ export default function TeacherOnboarding() {
     }
   }
 
+  const steps = [
+    { title: 'About you', description: 'Your identification details. Only our vetting team sees these.' },
+    { title: 'Documents', description: 'We check these before your interview.' },
+    { title: 'Qualifications', description: 'Where you studied: ijazah, degrees, certificates.' },
+    { title: 'Review', description: 'Check everything, then send your application.' },
+  ]
+  const step = steps[currentStep - 1]
+
   return (
-    <div className="min-h-screen bg-gray-50 py-12">
-      <div className="container mx-auto px-4">
-        <div className="max-w-3xl mx-auto">
-          <div className="mb-8">
-            <h1 className="text-3xl font-bold text-center mb-4">Complete Your Teacher Profile</h1>
-            <Progress value={progress} className="h-2" />
-            <p className="text-center mt-2 text-gray-600">Step {currentStep} of {totalSteps}</p>
-          </div>
+    <div className="page max-w-3xl">
+      <p className="eyebrow">Teacher application</p>
+      <h1 className="page-title mt-2">Tell us about your teaching</h1>
+      <p className="page-subtitle">Four short steps. You can come back and finish later.</p>
 
-          <Card>
-            <CardHeader>
-              <CardTitle>
-                {currentStep === 1 && 'Personal Information'}
-                {currentStep === 2 && 'Documentation'}
-                {currentStep === 3 && 'Qualifications'}
-                {currentStep === 4 && 'Review & Submit'}
-              </CardTitle>
-              <CardDescription>
-                {currentStep === 1 && 'Please provide your personal identification details'}
-                {currentStep === 2 && 'Upload required documentation for verification'}
-                {currentStep === 3 && 'Add your educational qualifications'}
-                {currentStep === 4 && 'Review your information before submitting'}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {/* Step 1: Personal Information */}
-              <Step isActive={currentStep === 1}>
-                <div className="space-y-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="idNumber">ID Number</Label>
-                    <Input
-                      id="idNumber"
-                      value={formData.idNumber}
-                      onChange={(e) => setFormData({ ...formData, idNumber: e.target.value })}
-                      placeholder="Enter your ID number"
-                      required
-                    />
-                  </div>
+      {/* Stepper */}
+      <ol className="mt-8 grid grid-cols-4 gap-2" aria-label="Progress">
+        {steps.map((s, i) => {
+          const n = i + 1
+          const state = n < currentStep ? 'done' : n === currentStep ? 'current' : 'todo'
+          return (
+            <li key={s.title} aria-current={state === 'current' ? 'step' : undefined}>
+              <div className={cn('h-1 rounded-full transition-colors duration-300', state === 'todo' ? 'bg-secondary' : 'bg-primary')} />
+              <p className={cn('mt-2 hidden text-xs font-medium sm:block', state === 'todo' ? 'text-muted-foreground' : 'text-foreground')}>
+                <span className="num mr-1 text-muted-foreground">{n}.</span>{s.title}
+              </p>
+            </li>
+          )
+        })}
+      </ol>
+      <p className="num mt-2 text-xs text-muted-foreground sm:hidden">Step {currentStep} of {totalSteps} · {step.title}</p>
 
-                  <div className="space-y-2">
-                    <Label htmlFor="address">Address</Label>
-                    <Input
-                      id="address"
-                      value={formData.address}
-                      onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-                      placeholder="Enter your address"
-                    />
-                  </div>
+      <section className="mt-6 rounded-2xl border bg-card p-6 shadow-card md:p-8">
+        <h2 className="text-2xl font-medium">{step.title}</h2>
+        <p className="mt-1 text-[15px] text-muted-foreground">{step.description}</p>
 
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="driversLicenseNumber">Driver's License Number</Label>
-                      <Input
-                        id="driversLicenseNumber"
-                        value={formData.driversLicenseNumber}
-                        onChange={(e) => setFormData({ ...formData, driversLicenseNumber: e.target.value })}
-                        placeholder="Optional"
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="driversLicenseExpiry">Driver's License Expiry</Label>
-                      <Input
-                        id="driversLicenseExpiry"
-                        type="date"
-                        value={formData.driversLicenseExpiry}
-                        onChange={(e) => setFormData({ ...formData, driversLicenseExpiry: e.target.value })}
-                      />
-                    </div>
-                  </div>
-                </div>
-              </Step>
-
-              {/* Step 2: Documentation */}
-              <Step isActive={currentStep === 2}>
-                <div className="space-y-6">
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="policeClearanceNumber">Police Clearance Number</Label>
-                      <Input
-                        id="policeClearanceNumber"
-                        value={formData.policeClearanceNumber}
-                        onChange={(e) => setFormData({ ...formData, policeClearanceNumber: e.target.value })}
-                        placeholder="Enter police clearance number"
-                        required
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="policeClearanceExpiry">Police Clearance Expiry</Label>
-                      <Input
-                        id="policeClearanceExpiry"
-                        type="date"
-                        value={formData.policeClearanceExpiry}
-                        onChange={(e) => setFormData({ ...formData, policeClearanceExpiry: e.target.value })}
-                        required
-                      />
-                    </div>
-                  </div>
-
-                  <div className="space-y-4">
-                    <div className="space-y-2">
-                      <Label>Upload CV/Resume</Label>
-                      <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center">
-                        <input
-                          type="file"
-                          id="cv"
-                          className="hidden"
-                          accept=".pdf,.doc,.docx"
-                          onChange={(e) => handleFileChange(e, 'cv')}
-                        />
-                        <label htmlFor="cv" className="cursor-pointer">
-                          <Upload className="mx-auto h-12 w-12 text-gray-400" />
-                          <p className="mt-2">
-                            {files.cv ? files.cv.name : 'Click to upload CV'}
-                          </p>
-                          <p className="text-sm text-gray-500">PDF, DOC up to 10MB</p>
-                        </label>
-                      </div>
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label>Upload ID Document</Label>
-                      <div className="border-2 border-dashed border-gray-300 rounded-lg p-6 text-center">
-                        <input
-                          type="file"
-                          id="id"
-                          className="hidden"
-                          accept=".pdf,.jpg,.jpeg,.png"
-                          onChange={(e) => handleFileChange(e, 'id')}
-                        />
-                        <label htmlFor="id" className="cursor-pointer">
-                          <Upload className="mx-auto h-12 w-12 text-gray-400" />
-                          <p className="mt-2">
-                            {files.id ? files.id.name : 'Click to upload ID'}
-                          </p>
-                          <p className="text-sm text-gray-500">PDF, JPG, PNG up to 10MB</p>
-                        </label>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </Step>
-
-              {/* Step 3: Qualifications */}
-              <Step isActive={currentStep === 3}>
-                <div className="space-y-6">
-                  {formData.qualifications.map((qualification, index) => (
-                    <div key={index} className="p-4 border rounded-lg space-y-4">
-                      <h3 className="font-medium">Qualification {index + 1}</h3>
-                      <div className="space-y-2">
-                        <Label>Institution</Label>
-                        <Input
-                          value={qualification.institution}
-                          onChange={(e) => updateQualification(index, 'institution', e.target.value)}
-                          placeholder="University/College name"
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <Label>Qualification</Label>
-                        <Input
-                          value={qualification.qualification}
-                          onChange={(e) => updateQualification(index, 'qualification', e.target.value)}
-                          placeholder="Degree/Certificate name"
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <Label>Year Completed</Label>
-                        <Input
-                          type="number"
-                          value={qualification.yearCompleted}
-                          onChange={(e) => updateQualification(index, 'yearCompleted', e.target.value)}
-                          placeholder="YYYY"
-                          min="1900"
-                          max={new Date().getFullYear()}
-                        />
-                      </div>
-                    </div>
-                  ))}
-                  <Button type="button" variant="outline" onClick={addQualification}>
-                    Add Another Qualification
-                  </Button>
-                </div>
-              </Step>
-
-              {/* Step 4: Review */}
-              <Step isActive={currentStep === 4}>
-                <div className="space-y-6">
-                  <div className="bg-green-50 border border-green-200 rounded-lg p-4">
-                    <div className="flex items-center">
-                      <CheckCircle className="h-5 w-5 text-green-600 mr-2" />
-                      <h3 className="font-medium text-green-800">Ready to Submit</h3>
-                    </div>
-                    <p className="mt-2 text-green-700">
-                      Your profile is complete! Click submit to send your application for review.
-                    </p>
-                  </div>
-
-                  <div className="space-y-4">
-                    <h3 className="font-medium">Summary</h3>
-                    <div className="grid grid-cols-2 gap-4 text-sm">
-                      <div>
-                        <p className="text-gray-500">ID Number</p>
-                        <p className="font-medium">{formData.idNumber}</p>
-                      </div>
-                      <div>
-                        <p className="text-gray-500">Police Clearance</p>
-                        <p className="font-medium">{formData.policeClearanceNumber}</p>
-                      </div>
-                      <div>
-                        <p className="text-gray-500">Qualifications</p>
-                        <p className="font-medium">{formData.qualifications.filter(q => q.institution).length} added</p>
-                      </div>
-                      <div>
-                        <p className="text-gray-500">Documents</p>
-                        <p className="font-medium">
-                          {Object.values(files).filter(f => f).length} uploaded
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </Step>
-
-              {/* Navigation Buttons */}
-              <div className="flex justify-between mt-8">
-                <Button
-                  variant="outline"
-                  onClick={handleBack}
-                  disabled={currentStep === 1}
-                >
-                  Back
-                </Button>
-                {currentStep < totalSteps ? (
-                  <Button onClick={handleNext}>
-                    Next
-                  </Button>
-                ) : (
-                  <Button 
-                    onClick={handleSubmit} 
-                    disabled={isLoading}
-                  >
-                    {isLoading ? 'Submitting...' : 'Submit Application'}
-                  </Button>
-                )}
+        <div className="mt-8">
+          {/* Step 1: Personal Information */}
+          <Step isActive={currentStep === 1}>
+            <div className="space-y-5">
+              <div className="space-y-1.5">
+                <Label htmlFor="idNumber">ID number</Label>
+                <Input
+                  id="idNumber"
+                  value={formData.idNumber}
+                  onChange={(e) => setFormData({ ...formData, idNumber: e.target.value })}
+                  placeholder="As it appears on your ID or passport"
+                  required
+                />
               </div>
-            </CardContent>
-          </Card>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="address">Address</Label>
+                <Input
+                  id="address"
+                  value={formData.address}
+                  onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+                  placeholder="Street, suburb, city"
+                />
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="driversLicenseNumber">Driver&rsquo;s licence number <span className="font-normal text-muted-foreground">(optional)</span></Label>
+                  <Input
+                    id="driversLicenseNumber"
+                    value={formData.driversLicenseNumber}
+                    onChange={(e) => setFormData({ ...formData, driversLicenseNumber: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="driversLicenseExpiry">Licence expiry</Label>
+                  <Input
+                    id="driversLicenseExpiry"
+                    type="date"
+                    value={formData.driversLicenseExpiry}
+                    onChange={(e) => setFormData({ ...formData, driversLicenseExpiry: e.target.value })}
+                  />
+                </div>
+              </div>
+            </div>
+          </Step>
+
+          {/* Step 2: Documentation */}
+          <Step isActive={currentStep === 2}>
+            <div className="space-y-6">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="policeClearanceNumber">Police clearance number</Label>
+                  <Input
+                    id="policeClearanceNumber"
+                    value={formData.policeClearanceNumber}
+                    onChange={(e) => setFormData({ ...formData, policeClearanceNumber: e.target.value })}
+                    required
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="policeClearanceExpiry">Police clearance expiry</Label>
+                  <Input
+                    id="policeClearanceExpiry"
+                    type="date"
+                    value={formData.policeClearanceExpiry}
+                    onChange={(e) => setFormData({ ...formData, policeClearanceExpiry: e.target.value })}
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Dropzone id="cv" label="CV" accept=".pdf,.doc,.docx" hint="PDF or Word, up to 10 MB"
+                  file={files.cv} onChange={(e) => handleFileChange(e, 'cv')} />
+                <Dropzone id="id" label="ID document" accept=".pdf,.jpg,.jpeg,.png" hint="PDF, JPG or PNG, up to 10 MB"
+                  file={files.id} onChange={(e) => handleFileChange(e, 'id')} />
+              </div>
+            </div>
+          </Step>
+
+          {/* Step 3: Qualifications */}
+          <Step isActive={currentStep === 3}>
+            <div className="space-y-4">
+              {formData.qualifications.map((qualification, index) => (
+                <div key={index} className="space-y-4 rounded-xl border bg-background p-5">
+                  <p className="text-sm font-semibold">Qualification {index + 1}</p>
+                  <div className="space-y-1.5">
+                    <Label>Institution</Label>
+                    <Input
+                      value={qualification.institution}
+                      onChange={(e) => updateQualification(index, 'institution', e.target.value)}
+                      placeholder="Darul Uloom, university or college"
+                    />
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-[1fr_8rem]">
+                    <div className="space-y-1.5">
+                      <Label>Qualification</Label>
+                      <Input
+                        value={qualification.qualification}
+                        onChange={(e) => updateQualification(index, 'qualification', e.target.value)}
+                        placeholder="e.g. Ijazah in Hafs, BA Arabic"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label>Year</Label>
+                      <Input
+                        type="number"
+                        className="num"
+                        value={qualification.yearCompleted}
+                        onChange={(e) => updateQualification(index, 'yearCompleted', e.target.value)}
+                        placeholder="YYYY"
+                        min="1900"
+                        max={new Date().getFullYear()}
+                      />
+                    </div>
+                  </div>
+                </div>
+              ))}
+              <Button type="button" variant="ghost" className="text-primary" onClick={addQualification}>
+                <Plus /> Add another qualification
+              </Button>
+            </div>
+          </Step>
+
+          {/* Step 4: Review */}
+          <Step isActive={currentStep === 4}>
+            <dl className="divide-y rounded-xl border bg-background">
+              {[
+                { label: 'ID number', value: formData.idNumber || '—' },
+                { label: 'Police clearance', value: formData.policeClearanceNumber || '—' },
+                { label: 'Qualifications', value: `${formData.qualifications.filter(q => q.institution).length} added` },
+                { label: 'Documents', value: `${Object.values(files).filter(f => f).length} uploaded` },
+              ].map(row => (
+                <div key={row.label} className="flex items-center justify-between gap-4 px-5 py-3.5 text-sm">
+                  <dt className="text-muted-foreground">{row.label}</dt>
+                  <dd className="num font-medium">{row.value}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="mt-4 text-sm text-muted-foreground">
+              After you submit, our team reviews your application and contacts you to arrange a short interview.
+            </p>
+          </Step>
         </div>
-      </div>
+
+        {/* Navigation */}
+        <div className="mt-10 flex items-center justify-between border-t pt-6">
+          <Button variant="ghost" onClick={handleBack} disabled={currentStep === 1}>
+            Back
+          </Button>
+          {currentStep < totalSteps ? (
+            <Button onClick={handleNext}>
+              Continue <ArrowRight />
+            </Button>
+          ) : (
+            <Button onClick={handleSubmit} disabled={isLoading}>
+              {isLoading ? 'Sending…' : 'Submit application'}
+            </Button>
+          )}
+        </div>
+      </section>
+    </div>
+  )
+}
+
+function Dropzone({ id, label, accept, hint, file, onChange }: {
+  id: string; label: string; accept: string; hint: string; file: File | null
+  onChange: (e: React.ChangeEvent<HTMLInputElement>) => void
+}) {
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor={id}>{label}</Label>
+      <label
+        htmlFor={id}
+        className={cn(
+          'flex cursor-pointer flex-col items-center rounded-xl border border-dashed px-4 py-7 text-center transition-colors',
+          file ? 'border-success/40 bg-success-soft' : 'bg-background hover:border-primary/40 hover:bg-primary-soft/50'
+        )}
+      >
+        <input type="file" id={id} className="sr-only" accept={accept} onChange={onChange} />
+        {file ? <CheckCircle className="h-6 w-6 text-success" /> : <Upload className="h-6 w-6 text-muted-foreground" />}
+        <span className="mt-2 max-w-full truncate text-sm font-medium">{file ? file.name : `Upload ${label.toLowerCase()}`}</span>
+        <span className="mt-0.5 text-xs text-muted-foreground">{file ? 'Click to replace' : hint}</span>
+      </label>
     </div>
   )
 }

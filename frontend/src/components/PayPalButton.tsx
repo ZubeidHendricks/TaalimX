@@ -7,12 +7,14 @@ import axios from 'axios'
 interface PayPalButtonProps {
   classId: number
   amount: number
+  // The class's currency; PayPal's script must load in the same currency as the order
+  currency?: string
   onSuccess: (orderID: string) => void
   onError: (error: any) => void
   disabled?: boolean
 }
 
-export default function PayPalButton({ classId, amount, onSuccess, onError, disabled }: PayPalButtonProps) {
+export default function PayPalButton({ classId, amount, currency = 'USD', onSuccess, onError, disabled }: PayPalButtonProps) {
   const { toast } = useToast()
 
   const createOrder = async () => {
@@ -83,7 +85,7 @@ export default function PayPalButton({ classId, amount, onSuccess, onError, disa
     <PayPalScriptProvider
       options={{
         clientId: process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID!,
-        currency: 'ZAR',
+        currency: currency.toUpperCase(),
         intent: 'capture'
       }}
     >
@@ -92,9 +94,9 @@ export default function PayPalButton({ classId, amount, onSuccess, onError, disa
         style={{
           layout: 'vertical',
           color: 'gold',
-          shape: 'rect',
+          shape: 'pill',
           label: 'paypal',
-          height: 45
+          height: 48
         }}
         createOrder={createOrder}
         onApprove={onApprove}

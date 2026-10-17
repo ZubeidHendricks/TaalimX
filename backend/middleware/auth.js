@@ -13,7 +13,7 @@ const auth = async (req, res, next) => {
     
     // Get user from database
     const result = await query(
-      'SELECT id, email, role FROM users WHERE id = $1',
+      'SELECT id, email, role, email_verified_at, password_changed_at, timezone FROM users WHERE id = $1',
       [decoded.userId]
     );
 
@@ -21,7 +21,13 @@ const auth = async (req, res, next) => {
       throw new Error('User not found');
     }
 
-    req.user = result.rows[0];
+    const { email_verified_at: verifiedAt, password_changed_at: changedAt, ...user } = result.rows[0];
+    // Tokens issued before the last password change/reset are no longer valid
+    if (changedAt && decoded.iat < Math.floor(new Date(changedAt).getTime() / 1000)) {
+      throw new Error('Session expired');
+    }
+
+    req.user = { ...user, emailVerified: Boolean(verifiedAt) };
     req.token = token;
     
     next();

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 
 interface WithAuthProps {
@@ -13,6 +13,9 @@ export function withAuth<P extends object>(
 ) {
   return function WithAuthComponent(props: P) {
     const router = useRouter()
+    // The server can't see localStorage, so render nothing until mounted (avoids a hydration mismatch)
+    const [mounted, setMounted] = useState(false)
+    useEffect(() => setMounted(true), [])
 
     useEffect(() => {
       const checkAuth = () => {
@@ -55,7 +58,8 @@ export function withAuth<P extends object>(
     }, [router, allowedRoles])
 
     // Render nothing while checking authentication
-    const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null
+    if (!mounted) return null
+    const token = localStorage.getItem('token')
     if (!token) {
       return null
     }
