@@ -136,6 +136,9 @@ export function Header() {
               </>
             ) : (
               <>
+                <Link href="/download" className="px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">
+                  Get the app
+                </Link>
                 <Link href="/sign-up?role=teacher" className="px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">
                   Teach on TaalimX
                 </Link>
@@ -191,6 +194,7 @@ export function Header() {
               <div className="grid gap-2 pt-1">
                 <Button asChild size="lg"><Link href="/sign-up?role=parent">Get started</Link></Button>
                 <Button asChild size="lg" variant="outline"><Link href="/sign-in">Sign in</Link></Button>
+                <Link href="/download" className="py-2 text-center text-sm text-muted-foreground">Get the app</Link>
                 <Link href="/sign-up?role=teacher" className="py-2 text-center text-sm text-muted-foreground">Teach on TaalimX</Link>
               </div>
             )}

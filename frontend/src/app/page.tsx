@@ -230,6 +230,7 @@ export default function Home() {
           <nav className="flex flex-wrap gap-x-8 gap-y-3 text-sm text-muted-foreground" aria-label="Footer">
             <Link href="/sign-up?role=parent" className="hover:text-foreground">Find a teacher</Link>
             <Link href="/sign-up?role=teacher" className="hover:text-foreground">Teach on TaalimX</Link>
+            <Link href="/download" className="hover:text-foreground">Get the app</Link>
             <Link href="/sign-in" className="hover:text-foreground">Sign in</Link>
           </nav>
         </div>
