@@ -12,3 +12,6 @@
 -keep class livekit.** { *; }
 -keep class io.livekit.** { *; }
 -keep class org.webrtc.** { *; }
+
+# Tink (security-crypto) references compile-time-only Error Prone annotations
+-dontwarn com.google.errorprone.annotations.**

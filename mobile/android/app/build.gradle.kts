@@ -1,8 +1,17 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
+}
+
+// Release signing reads keystore.properties (gitignored; see README). Without it,
+// release builds are produced unsigned.
+val keystoreProps = Properties().apply {
+    val f = rootProject.file("keystore.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
 }
 
 android {
@@ -16,7 +25,18 @@ android {
         versionCode = 1
         versionName = "0.1.0"
         // Paths the payment providers redirect back to (matched by path, any host)
-        buildConfigField("String", "FRONTEND_URL", "\"https://taalimx.co.za\"")
+        buildConfigField("String", "FRONTEND_URL", "\"https://taalimx.com\"")
+    }
+
+    signingConfigs {
+        if (keystoreProps.containsKey("storeFile")) {
+            create("release") {
+                storeFile = file(keystoreProps.getProperty("storeFile"))
+                storePassword = keystoreProps.getProperty("storePassword")
+                keyAlias = keystoreProps.getProperty("keyAlias")
+                keyPassword = keystoreProps.getProperty("keyPassword")
+            }
+        }
     }
 
     buildTypes {
@@ -25,7 +45,8 @@ android {
             buildConfigField("String", "API_URL", "\"http://10.0.2.2:4000\"")
         }
         release {
-            buildConfigField("String", "API_URL", "\"https://api.taalimx.co.za\"")
+            buildConfigField("String", "API_URL", "\"https://taalimx-api.vercel.app\"")
+            signingConfigs.findByName("release")?.let { signingConfig = it }
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
