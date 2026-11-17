@@ -220,36 +220,38 @@ async function retryDueCharges() {
   return due.rows.length;
 }
 
+// Advisory lock so only one API instance runs billing jobs at a time.
+// Runs from the in-process timer locally and from the Vercel cron (/api/cron/scheduler) in production.
+async function runScheduledJobs() {
+  const client = await pool.connect();
+  try {
+    const { rows } = await client.query('SELECT pg_try_advisory_lock($1) AS locked', [BILLING_LOCK_ID]);
+    if (!rows[0].locked) return;
+    try {
+      // Book weekly series first so new lessons inside the hold window get their holds this tick
+      await require('./booking').extendAllSeries();
+      await placeUpcomingHolds();
+      await retryDueCharges();
+    } finally {
+      await client.query('SELECT pg_advisory_unlock($1)', [BILLING_LOCK_ID]);
+    }
+  } catch (error) {
+    console.error('Billing scheduler error:', error.message);
+  } finally {
+    client.release();
+  }
+}
+
 let timer;
 function startScheduler(intervalMs = 10 * 60 * 1000) {
   if (timer) return;
-  // Advisory lock so only one API instance runs billing jobs at a time
-  const tick = async () => {
-    const client = await pool.connect();
-    try {
-      const { rows } = await client.query('SELECT pg_try_advisory_lock($1) AS locked', [BILLING_LOCK_ID]);
-      if (!rows[0].locked) return;
-      try {
-        // Book weekly series first so new lessons inside the hold window get their holds this tick
-        await require('./booking').extendAllSeries();
-        await placeUpcomingHolds();
-        await retryDueCharges();
-      } finally {
-        await client.query('SELECT pg_advisory_unlock($1)', [BILLING_LOCK_ID]);
-      }
-    } catch (error) {
-      console.error('Billing scheduler error:', error.message);
-    } finally {
-      client.release();
-    }
-  };
-  timer = setInterval(tick, intervalMs);
+  timer = setInterval(runScheduledJobs, intervalMs);
   timer.unref();
-  setTimeout(tick, 5000).unref();
+  setTimeout(runScheduledJobs, 5000).unref();
 }
 
 module.exports = {
   getDefaultMethod, getOutstanding, hasOutstandingDebt, createPayAfterPayment, placeHold,
   chargeCompletedClass, releaseForCancelledClass, retryWithDefaultCard,
-  placeUpcomingHolds, retryDueCharges, startScheduler
+  placeUpcomingHolds, retryDueCharges, startScheduler, runScheduledJobs
 };

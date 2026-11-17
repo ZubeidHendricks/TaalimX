@@ -331,33 +331,36 @@ async function queueReminders() {
   return queued;
 }
 
+// Advisory lock so only one API instance sends notifications at a time.
+// Runs from the in-process timer locally and from the Vercel cron (/api/cron/scheduler) in production.
+async function runScheduledJobs() {
+  const client = await pool.connect();
+  try {
+    const { rows } = await client.query('SELECT pg_try_advisory_lock($1) AS locked', [NOTIFY_LOCK_ID]);
+    if (!rows[0].locked) return;
+    try {
+      await queueReminders();
+      await dispatch();
+    } finally {
+      await client.query('SELECT pg_advisory_unlock($1)', [NOTIFY_LOCK_ID]);
+    }
+  } catch (error) {
+    console.error('Notification scheduler error:', error.message);
+  } finally {
+    client.release();
+  }
+}
+
 let timer;
 function startScheduler(intervalMs = 60 * 1000) {
   if (timer) return;
-  const tick = async () => {
-    const client = await pool.connect();
-    try {
-      const { rows } = await client.query('SELECT pg_try_advisory_lock($1) AS locked', [NOTIFY_LOCK_ID]);
-      if (!rows[0].locked) return;
-      try {
-        await queueReminders();
-        await dispatch();
-      } finally {
-        await client.query('SELECT pg_advisory_unlock($1)', [NOTIFY_LOCK_ID]);
-      }
-    } catch (error) {
-      console.error('Notification scheduler error:', error.message);
-    } finally {
-      client.release();
-    }
-  };
-  timer = setInterval(tick, intervalMs);
+  timer = setInterval(runScheduledJobs, intervalMs);
   timer.unref();
-  setTimeout(tick, 3000).unref();
+  setTimeout(runScheduledJobs, 3000).unref();
 }
 
 module.exports = {
   getPreferences, setPreferences, publicPreferences, notify, dispatch, renderEmail, escapeHtml,
   classBooked, seriesBooked, classCancelled, classCompleted, chargeFailed, payoutPaid, teacherStatusChanged,
-  sendAccountEmail, queueReminders, startScheduler
+  sendAccountEmail, queueReminders, startScheduler, runScheduledJobs
 };

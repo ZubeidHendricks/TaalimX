@@ -23,8 +23,13 @@ const app = express();
 
 // Security middleware
 app.use(helmet());
+// FRONTEND_URL is the primary site (also used to build links); CORS_ORIGINS adds
+// extra comma-separated origins such as the www domain
+const allowedOrigins = [process.env.FRONTEND_URL || 'http://localhost:3001',
+  ...(process.env.CORS_ORIGINS || '').split(',')]
+  .map(o => o.trim().replace(/\/$/, '')).filter(Boolean);
 app.use(cors({
-  origin: process.env.FRONTEND_URL || 'http://localhost:3001',
+  origin: allowedOrigins.length === 1 ? allowedOrigins[0] : allowedOrigins,
   credentials: true
 }));
 
@@ -63,6 +68,22 @@ app.use('/api/admin', require('./routes/admin-marketplace'));
 app.use('/api/search', searchRoutes);
 app.use('/api/notifications', require('./routes/notifications'));
 app.use('/api/subscriptions', subscriptionRoutes);
+
+// Scheduled jobs. Vercel Cron calls these with "Authorization: Bearer $CRON_SECRET"
+// (schedules in vercel.json); locally the in-process timers below run them instead.
+const cronJobs = {
+  billing: () => require('./services/billing').runScheduledJobs(),
+  notifications: () => require('./services/notifications').runScheduledJobs()
+};
+app.get('/api/cron/:job', async (req, res) => {
+  const job = cronJobs[req.params.job];
+  if (!job) return res.status(404).json({ error: 'Not found' });
+  if (!process.env.CRON_SECRET || req.headers.authorization !== `Bearer ${process.env.CRON_SECRET}`) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+  await job();
+  res.json({ ok: true });
+});
 
 // Health check endpoint
 app.get('/health', (req, res) => {

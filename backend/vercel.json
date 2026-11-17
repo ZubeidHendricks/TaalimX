@@ -1,0 +1,7 @@
+{
+  "regions": ["fra1"],
+  "crons": [
+    { "path": "/api/cron/notifications", "schedule": "* * * * *" },
+    { "path": "/api/cron/billing", "schedule": "*/10 * * * *" }
+  ]
+}
