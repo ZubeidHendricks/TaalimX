@@ -1,15 +1,5 @@
-# Ignore backend directory - deploy only frontend to Vercel
-backend/
-backend/**
-
-# Ignore other non-frontend files
-*.md
-.env*
-.deploy-trigger
-DEPLOY_STATUS.md
-
-# Keep frontend
-!frontend/
-!frontend/**
-!vercel.json
-!package.json
+# Vercel deploys only the Next.js app in frontend/
+/mobile
+/backend
+/docs
+/node_modules
