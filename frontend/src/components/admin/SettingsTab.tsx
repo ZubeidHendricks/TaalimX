@@ -167,7 +167,7 @@ export default function SettingsTab() {
 
       <Card>
         <CardHeader className="space-y-1 border-b px-6 py-5">
-          <CardTitle className="font-sans text-[15px] font-semibold tracking-normal">Online classroom</CardTitle>
+          <CardTitle className="font-sans text-[15px] font-semibold tracking-normal">Classroom</CardTitle>
           <CardDescription className="text-[13px]">Attendance in the video classroom is the evidence a lesson happened.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-5 pt-5">

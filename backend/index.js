@@ -65,6 +65,7 @@ app.use('/api/payments', paymentRoutes);
 app.use('/api/uploads', uploadRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/admin', require('./routes/admin-marketplace'));
+app.use('/api/admin', require('./routes/admin-activity'));
 app.use('/api/search', searchRoutes);
 app.use('/api/notifications', require('./routes/notifications'));
 app.use('/api/subscriptions', subscriptionRoutes);

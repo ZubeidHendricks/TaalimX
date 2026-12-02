@@ -3,6 +3,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const Joi = require('joi');
 const { query, transaction } = require('../db');
+const activity = require('../services/activity');
 const rateLimit = require('express-rate-limit');
 const { auth } = require('../middleware/auth');
 const accounts = require('../services/accounts');
@@ -133,8 +134,13 @@ router.post('/login', async (req, res) => {
     // Check password
     const isValidPassword = await bcrypt.compare(password, user.password_hash);
     if (!isValidPassword) {
+      activity.log(user.id, 'login_failed', { details: activity.client(req) });
       return res.status(401).json({ error: 'Invalid credentials' });
     }
+
+    query('UPDATE users SET last_login_at = NOW(), last_seen_at = NOW() WHERE id = $1', [user.id])
+      .catch(e => console.error('last_login update failed:', e.message));
+    activity.log(user.id, 'login', { details: activity.client(req) });
 
     // Keep the stored timezone current (used for emails and reminders)
     if (time.isValidTimezone(value.timezone) && value.timezone !== user.timezone) {

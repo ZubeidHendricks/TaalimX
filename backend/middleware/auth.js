@@ -1,5 +1,6 @@
 const jwt = require('jsonwebtoken');
 const { query } = require('../db');
+const { touch } = require('../services/activity');
 
 const auth = async (req, res, next) => {
   try {
@@ -28,6 +29,7 @@ const auth = async (req, res, next) => {
     }
 
     req.user = { ...user, emailVerified: Boolean(verifiedAt) };
+    touch(user.id); // last active, for the admin dashboard (fire and forget)
     req.token = token;
     
     next();

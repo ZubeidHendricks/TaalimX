@@ -2,9 +2,11 @@
 
 import { useState } from 'react'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { BookOpen, CreditCard, GraduationCap, LayoutDashboard, Landmark, Settings } from 'lucide-react'
+import { Activity, BookOpen, CreditCard, GraduationCap, LayoutDashboard, Landmark, Settings, Users } from 'lucide-react'
 import { withAdminAuth } from '@/middleware/withAuth'
 import OverviewTab from '@/components/admin/OverviewTab'
+import ActivityTab from '@/components/admin/ActivityTab'
+import PeopleTab from '@/components/admin/PeopleTab'
 import TeachersTab from '@/components/admin/TeachersTab'
 import ClassesTab from '@/components/admin/ClassesTab'
 import PaymentsTab from '@/components/admin/PaymentsTab'
@@ -13,6 +15,8 @@ import SettingsTab from '@/components/admin/SettingsTab'
 
 const TABS = [
   { value: 'overview', label: 'Overview', icon: LayoutDashboard },
+  { value: 'activity', label: 'Activity', icon: Activity },
+  { value: 'people', label: 'People', icon: Users },
   { value: 'teachers', label: 'Teachers', icon: GraduationCap },
   { value: 'classes', label: 'Classes', icon: BookOpen },
   { value: 'payments', label: 'Payments', icon: CreditCard },
@@ -29,7 +33,7 @@ function AdminDashboard() {
         <div className="mb-8">
           <p className="eyebrow">Admin</p>
           <h1 className="page-title mt-2">Marketplace</h1>
-          <p className="page-subtitle">Vet teachers, follow every lesson from booking to payout, and run the marketplace.</p>
+          <p className="page-subtitle">See what’s happening on TaalimX, vet teachers, follow every class from booking to payout, and run the marketplace.</p>
         </div>
 
         <Tabs value={tab} onValueChange={setTab}>
@@ -46,6 +50,8 @@ function AdminDashboard() {
 
           {/* Each tab mounts only while active so it fetches fresh data when opened */}
           <TabsContent value="overview">{tab === 'overview' && <OverviewTab onNavigate={setTab} />}</TabsContent>
+          <TabsContent value="activity">{tab === 'activity' && <ActivityTab />}</TabsContent>
+          <TabsContent value="people">{tab === 'people' && <PeopleTab />}</TabsContent>
           <TabsContent value="teachers">{tab === 'teachers' && <TeachersTab />}</TabsContent>
           <TabsContent value="classes">{tab === 'classes' && <ClassesTab />}</TabsContent>
           <TabsContent value="payments">{tab === 'payments' && <PaymentsTab />}</TabsContent>
