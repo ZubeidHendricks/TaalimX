@@ -123,7 +123,7 @@ function Classroom() {
     : opensIn
       ? `Classroom opens in ${opensIn}`
       : error?.status === 503
-        ? 'Online classrooms aren’t available yet'
+        ? 'The classroom isn’t available yet'
         : 'Can’t join this lesson'
 
   return (

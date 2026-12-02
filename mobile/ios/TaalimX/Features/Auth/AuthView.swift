@@ -25,7 +25,7 @@ struct LoginView: View {
             Section {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("TaalimX").displayTitle().foregroundStyle(Theme.primary)
-                    Text("Vetted Islamic teachers, online classes for your children.")
+                    Text("Vetted Islamic teachers, classes for your children.")
                         .font(.subheadline).foregroundStyle(.secondary)
                 }
                 .listRowBackground(Color.clear)
@@ -41,8 +41,7 @@ struct LoginView: View {
                     .keyboardType(.emailAddress)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
-                SecureField("Password", text: $password)
-                    .textContentType(.password)
+                PasswordField(title: "Password", text: $password)
             }
 
             Section {
@@ -117,7 +116,7 @@ struct RegisterView: View {
                     .keyboardType(.emailAddress)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
-                SecureField("Password (at least 8 characters)", text: $password).textContentType(.newPassword)
+                PasswordField(title: "Password (at least 8 characters)", text: $password, contentType: .newPassword)
             } header: {
                 Text("Sign-in")
             }

@@ -86,7 +86,7 @@ class ClassroomViewModel(private val repo: TaalimXRepository, private val classI
     private fun friendlyJoinError(e: Throwable): String {
         val api = e as? ApiException ?: return e.message ?: "Could not join the classroom"
         return when (api.status) {
-            503 -> "Online classrooms aren't switched on yet. Please contact TaalimX."
+            503 -> "The classroom isn't switched on yet. Please contact TaalimX."
             409 -> {
                 val opens = (api.body?.get("opensAt") as? kotlinx.serialization.json.JsonPrimitive)?.content
                 if (opens != null && api.message.contains("opens")) "${api.message}. It opens at ${formatDateTime(opens)}."

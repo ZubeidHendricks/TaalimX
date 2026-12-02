@@ -298,13 +298,13 @@ function TeacherPayouts() {
         )}
       </section>
 
-      <Tabs defaultValue="earnings">
+      <Tabs defaultValue={searchParams.get('tab') === 'teaching' ? 'teaching' : 'earnings'}>
         <div className="-mx-5 overflow-x-auto px-5 pb-1 md:mx-0 md:px-0">
           <TabsList>
             <TabsTrigger value="earnings">Earnings</TabsTrigger>
             <TabsTrigger value="payouts">Payout history</TabsTrigger>
             <TabsTrigger value="bank">How I get paid</TabsTrigger>
-            <TabsTrigger value="teaching">Price &amp; profile</TabsTrigger>
+            <TabsTrigger value="teaching">Price, length &amp; profile</TabsTrigger>
           </TabsList>
         </div>
 
@@ -517,7 +517,7 @@ function TeacherPayouts() {
                   </Select>
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Lesson length</Label>
+                  <Label>Class length</Label>
                   <Select value={teaching.lessonDurationMinutes} onValueChange={v => setTeaching({ ...teaching, lessonDurationMinutes: v })}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>

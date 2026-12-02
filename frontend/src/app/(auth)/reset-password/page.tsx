@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import axios from 'axios'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { PasswordInput } from '@/components/ui/password-input'
 import { Label } from '@/components/ui/label'
 import { Check, Clock } from 'lucide-react'
 import { AuthShell, AuthStatus } from '../AuthShell'
@@ -72,12 +73,12 @@ function ResetForm() {
       <form onSubmit={submit} className="space-y-5">
         <div className="space-y-2">
           <Label htmlFor="password">New password</Label>
-          <Input id="password" type="password" autoComplete="new-password" value={password}
+          <PasswordInput id="password" autoComplete="new-password" value={password}
             onChange={(e) => setPassword(e.target.value)} required autoFocus />
         </div>
         <div className="space-y-2">
           <Label htmlFor="confirm">Confirm new password</Label>
-          <Input id="confirm" type="password" autoComplete="new-password" value={confirm}
+          <PasswordInput id="confirm" autoComplete="new-password" value={confirm}
             onChange={(e) => setConfirm(e.target.value)} required />
         </div>
         <ul className="space-y-1.5 text-[13px]">

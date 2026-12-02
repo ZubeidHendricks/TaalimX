@@ -20,7 +20,7 @@ const SUBJECTS = [
 const STEPS = [
   { title: 'Tell us about your child', body: 'Add each child with their age and where they are with reading. It takes two minutes.' },
   { title: 'Choose a teacher and a time', body: 'Compare vetted teachers, see their real open hours in your own time zone, and book once or every week.' },
-  { title: 'Learn, then pay', body: 'Join the lesson online or at home. Your card is only charged once the teacher marks it done.' },
+  { title: 'Learn, then pay', body: 'Join the class from the app or at home. Your card is only charged once the teacher marks it done.' },
 ]
 
 const VETTING = [
@@ -31,7 +31,7 @@ const VETTING = [
 
 const FAQ = [
   { q: 'When is my card charged?', a: 'When you book, we place a hold on your saved card about a day before the lesson. The money only moves after the teacher marks the lesson as done. Cancelled lessons release the hold.' },
-  { q: 'Are lessons online or in person?', a: 'Both. Online lessons run in the TaalimX classroom in your browser or the app, no downloads or links to share. Some teachers also teach at home in their area.' },
+  { q: 'Are classes online or in person?', a: 'Both. Classes can run in the TaalimX classroom in your browser or the app, no downloads or links to share. Some teachers also teach at home in their area.' },
   { q: 'Can I book the same time every week?', a: 'Yes. Choose "Repeat weekly" when you book and we keep the next four weeks reserved for you. Pause or stop any time.' },
   { q: 'How are teachers paid?', a: 'Teachers earn on every completed lesson and are paid out by bank transfer in their own currency, or automatically via Stripe. TaalimX keeps a small platform fee.' },
 ]
@@ -50,7 +50,7 @@ export default function Home() {
       {/* Hero */}
       <section className="container grid items-center gap-14 pb-20 pt-10 md:pt-16 lg:grid-cols-[1.05fr_1fr] lg:gap-10 lg:pb-28">
         <div className="max-w-xl">
-          <p className="eyebrow animate-rise-in">Qur&rsquo;an &amp; Arabic lessons · online, wherever you are</p>
+          <p className="eyebrow animate-rise-in">Qur&rsquo;an &amp; Arabic classes, wherever you are</p>
           <h1 className="mt-5 animate-rise-in font-display text-[44px] font-medium leading-[1.02] tracking-display text-foreground [animation-delay:60ms] sm:text-6xl lg:text-[68px]">
             Qur&rsquo;an and Arabic, taught by people you can{' '}
             <span className="relative whitespace-nowrap italic text-primary">
@@ -62,8 +62,8 @@ export default function Home() {
             .
           </h1>
           <p className="mt-6 max-w-lg animate-rise-in text-lg leading-relaxed text-muted-foreground [animation-delay:120ms]">
-            Book vetted, interviewed teachers for your children. See real open times, learn in our online classroom,
-            and only pay once each lesson is done.
+            Book vetted, interviewed teachers for your children. See real open times, join classes in our classroom or at home,
+            and only pay once each class is done.
           </p>
           <div className="mt-9 flex animate-rise-in flex-wrap items-center gap-3 [animation-delay:180ms]">
             <Button asChild size="lg" className="group">

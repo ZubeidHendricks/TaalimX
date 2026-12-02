@@ -352,7 +352,7 @@ fun BookClassScreen(
         Spacer(Modifier.height(12.dp))
         Text("Where", style = MaterialTheme.typography.titleMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = ui.online, onClick = { vm.edit { it.copy(online = true) } }, label = { Text("Online classroom") })
+            FilterChip(selected = ui.online, onClick = { vm.edit { it.copy(online = true) } }, label = { Text("Online") })
             FilterChip(selected = !ui.online, onClick = { vm.edit { it.copy(online = false) } }, label = { Text("In person") })
         }
         Spacer(Modifier.height(12.dp))

@@ -96,7 +96,7 @@ export default function TeacherDashboard() {
       if (profileResponse.data.status === 'approved') {
         const hours = await api.get<{ usingDefault: boolean }>('/api/teachers/availability').catch(() => null)
         setSetup([
-          { label: 'Set your lesson price', description: 'What parents pay per lesson', href: '/teacher/payouts',
+          { label: 'Set your price and class length', description: 'What parents pay, and how long each class is (30 to 90 minutes)', href: '/teacher/payouts?tab=teaching',
             done: Boolean(Number(profileResponse.data.lesson_price)) },
           { label: 'Set your hours', description: 'When parents can book you, in your time zone', href: '/teacher/availability',
             done: hours ? !hours.usingDefault : false },
@@ -298,14 +298,14 @@ export default function TeacherDashboard() {
 
       {/* Shortcuts */}
       <nav className="mt-10 flex flex-wrap gap-2" aria-label="Shortcuts">
-        <Button variant="outline" size="sm" onClick={() => router.push('/teacher/payouts')}>
-          <Users /> Edit profile
+        <Button variant="outline" size="sm" onClick={() => router.push('/teacher/payouts?tab=teaching')}>
+          <Users /> Profile, price &amp; class length
         </Button>
         <Button variant="outline" size="sm" onClick={() => router.push('/teacher/availability')}>
           <Clock /> Teaching hours
         </Button>
         <Button variant="outline" size="sm" onClick={() => router.push('/teacher/payouts')}>
-          <Wallet /> Price & payouts
+          <Wallet /> Payouts
         </Button>
       </nav>
     </div>

@@ -550,7 +550,7 @@ export default function BookClass() {
               <Step n={3} title="Where?">
                 <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Where">
                   {([
-                    { value: 'online', icon: Video, title: 'Online classroom', body: 'Join from a laptop or phone' },
+                    { value: 'online', icon: Video, title: 'Online', body: 'Join from a laptop or phone' },
                     { value: 'in_person', icon: Users, title: 'In person', body: 'The teacher comes to you' },
                   ] as const).map(opt => {
                     const selected = deliveryMode === opt.value
@@ -693,7 +693,7 @@ export default function BookClass() {
               <dl className="mt-5 space-y-3 text-sm">
                 <SummaryRow label="Child" value={selectedStudent ? `${selectedStudent.first_name} ${selectedStudent.last_name}` : null} placeholder="Choose a child" />
                 <SummaryRow label="Subject" value={bookingDetails.subject || null} placeholder="Choose a subject" />
-                <SummaryRow label="Where" value={deliveryMode === 'online' ? 'Online classroom' : 'In person'} />
+                <SummaryRow label="Where" value={deliveryMode === 'online' ? 'Online' : 'In person'} />
                 <SummaryRow label="Date" value={formatYmd(bookingDetails.date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })} />
                 <SummaryRow
                   label="Time"

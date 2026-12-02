@@ -23,7 +23,7 @@ export default function DownloadPage() {
         TaalimX on your phone
       </h1>
       <p className="mt-4 max-w-2xl text-lg leading-relaxed text-muted-foreground">
-        Book lessons, pay, and join the online classroom from the app. Your account works on the website and the app.
+        Book lessons, pay, and join your classes from the app. Your account works on the website and the app.
       </p>
 
       <div className="mt-12 grid gap-6 md:grid-cols-2">

@@ -4,6 +4,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { PasswordInput } from '@/components/ui/password-input'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/components/ui/use-toast'
 import { AccountNav } from '@/components/AccountNav'
@@ -47,18 +48,18 @@ function Security() {
                 <Label htmlFor="current">Current password</Label>
                 <Link href="/forgot-password" className="text-xs font-medium text-primary hover:underline">Forgot it?</Link>
               </div>
-              <Input id="current" type="password" autoComplete="current-password" value={form.current}
+              <PasswordInput id="current" autoComplete="current-password" value={form.current}
                 onChange={e => setForm({ ...form, current: e.target.value })} required />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="next">New password</Label>
-              <Input id="next" type="password" autoComplete="new-password" value={form.next}
+              <PasswordInput id="next" autoComplete="new-password" value={form.next}
                 onChange={e => setForm({ ...form, next: e.target.value })} required minLength={8} />
               <p className="text-xs text-muted-foreground">At least 8 characters.</p>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="confirm">Confirm new password</Label>
-              <Input id="confirm" type="password" autoComplete="new-password" value={form.confirm}
+              <PasswordInput id="confirm" autoComplete="new-password" value={form.confirm}
                 onChange={e => setForm({ ...form, confirm: e.target.value })} required />
               {form.confirm && form.next !== form.confirm && <p className="text-xs text-destructive">Passwords don&apos;t match.</p>}
             </div>

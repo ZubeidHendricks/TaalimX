@@ -68,7 +68,7 @@ final class ClassroomModel {
            opensAt > Date() {
             return "The classroom opens at \(Format.time(opensAt)) — 15 minutes before the class starts."
         }
-        if error.status == 503 { return "Online classrooms aren't available yet. Please try again later." }
+        if error.status == 503 { return "The classroom isn't available yet. Please try again later." }
         return error.message
     }
 }

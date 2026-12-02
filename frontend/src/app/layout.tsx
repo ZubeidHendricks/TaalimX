@@ -18,7 +18,7 @@ const arabic = Amiri({ subsets: ['arabic'], weight: ['400', '700'], variable: '-
 
 export const metadata: Metadata = {
   title: 'TaalimX · Qur\'an and Arabic teachers for your children',
-  description: "Book vetted, interviewed Qur'an and Arabic teachers for your children. Learn online, pay after each lesson.",
+  description: "Book vetted, interviewed Qur'an and Arabic teachers for your children. Classes online or at home, pay after each class.",
 }
 
 export default function RootLayout({

@@ -124,7 +124,7 @@ struct BookClassView: View {
 
         Section("Where") {
             Picker("Where", selection: $online) {
-                Text("Online classroom").tag(true)
+                Text("Online").tag(true)
                 Text("In person").tag(false)
             }
             .pickerStyle(.segmented)
