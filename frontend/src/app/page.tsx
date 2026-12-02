@@ -234,8 +234,17 @@ export default function Home() {
             <Link href="/sign-in" className="hover:text-foreground">Sign in</Link>
           </nav>
         </div>
-        <div className="container border-t py-6 text-xs text-muted-foreground">
-          &copy; {new Date().getFullYear()} TaalimX.
+        <div className="container flex flex-col gap-4 border-t py-6 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
+          <span>&copy; {new Date().getFullYear()} TaalimX.</span>
+          <div className="flex flex-wrap items-center gap-2" aria-label="Download the app">
+            <span className="mr-1">Download the app</span>
+            <a href="/download/android" download className="rounded-full border bg-background px-3.5 py-1.5 font-medium text-foreground transition-colors hover:border-foreground/30">
+              Android
+            </a>
+            <a href="/download/ios" className="rounded-full border bg-background px-3.5 py-1.5 font-medium text-foreground transition-colors hover:border-foreground/30">
+              iPhone
+            </a>
+          </div>
         </div>
       </footer>
     </div>
