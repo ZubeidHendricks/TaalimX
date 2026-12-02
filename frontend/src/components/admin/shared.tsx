@@ -1,6 +1,6 @@
 'use client'
 
-import { ReactNode } from 'react'
+import { ReactNode, useEffect, useLayoutEffect, useRef } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -73,11 +73,32 @@ export function EmptyState({ children }: { children: ReactNode }) {
   return <p className="px-6 py-14 text-center text-sm text-muted-foreground">{children}</p>
 }
 
-// Dense, consistent table shell. Scrolls horizontally inside its card on small screens.
-export function DataTable({ headers, children }: { headers: Array<string | { label: string; align?: 'right' }>; children: ReactNode }) {
+type Header = string | { label: string; align?: 'right'; /** Label shown on phones when the column header is blank */ mobileLabel?: string }
+
+const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
+
+// Dense, consistent table shell. On desktop a normal table; on phones each row becomes a card
+// (see .data-table in globals.css). `titleColumn` is the cell that leads each card on phones.
+export function DataTable({ headers, titleColumn = 0, children }: { headers: Header[]; titleColumn?: number; children: ReactNode }) {
+  const tbody = useRef<HTMLTableSectionElement>(null)
+
+  // Label every cell with its column header so the phone layout can show "Label ... value"
+  useIsomorphicLayoutEffect(() => {
+    const labels = headers.map(h => typeof h === 'string' ? h : (h.mobileLabel ?? h.label))
+    tbody.current?.querySelectorAll(':scope > tr').forEach(row => {
+      let col = 0
+      Array.from((row as HTMLTableRowElement).cells).forEach(cell => {
+        cell.setAttribute('data-label', labels[col] ?? '')
+        if (col === titleColumn) cell.setAttribute('data-title', '')
+        else cell.removeAttribute('data-title')
+        col += cell.colSpan || 1
+      })
+    })
+  })
+
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-sm [&_td]:whitespace-nowrap [&_td]:px-4 [&_td]:py-3 [&_td:first-child]:pl-5 [&_td:last-child]:pr-5 sm:[&_td:first-child]:pl-6 sm:[&_td:last-child]:pr-6">
+      <table className="data-table w-full text-sm md:[&_td]:whitespace-nowrap md:[&_td]:px-4 md:[&_td]:py-3 md:[&_td:first-child]:pl-6 md:[&_td:last-child]:pr-6">
         <thead className="border-b bg-secondary/40 text-left">
           <tr>
             {headers.map(h => {
@@ -97,7 +118,7 @@ export function DataTable({ headers, children }: { headers: Array<string | { lab
             })}
           </tr>
         </thead>
-        <tbody className="[&>tr]:border-b [&>tr:last-child]:border-0 [&>tr]:transition-colors [&>tr:hover]:bg-secondary/40">{children}</tbody>
+        <tbody ref={tbody} className="[&>tr]:border-b [&>tr:last-child]:border-0 [&>tr]:transition-colors [&>tr:hover]:bg-secondary/40">{children}</tbody>
       </table>
     </div>
   )

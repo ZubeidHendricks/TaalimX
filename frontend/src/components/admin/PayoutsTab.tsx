@@ -159,12 +159,12 @@ export default function PayoutsTab() {
         </CardHeader>
         <CardContent className="p-0">
           {!balances ? <LoadingRow /> : balances.length === 0 ? <EmptyState>Nothing to pay out right now.</EmptyState> : (
-            <DataTable headers={['', 'Teacher', 'Method', { label: 'Classes', align: 'right' }, { label: 'Available', align: 'right' }]}>
+            <DataTable titleColumn={1} headers={[{ label: '', mobileLabel: 'Include in run' }, 'Teacher', 'Method', { label: 'Classes', align: 'right' }, { label: 'Available', align: 'right' }]}>
               {balances.map(b => {
                 const payable = b.has_bank_details || b.stripe_payouts_enabled
                 return (
                   <tr key={`${b.teacher_id}-${b.currency}`}>
-                    <td className="w-8">
+                    <td className="md:w-8">
                       <input
                         type="checkbox"
                         className="h-4 w-4 accent-[hsl(var(--primary))]"
@@ -236,7 +236,7 @@ export default function PayoutsTab() {
         </CardHeader>
         <CardContent className="p-0">
           {!payouts ? <LoadingRow /> : payouts.length === 0 ? <EmptyState>No payouts with this status.</EmptyState> : (
-            <DataTable headers={['#', 'Created', 'Teacher', 'Method', { label: 'Classes', align: 'right' }, { label: 'Amount', align: 'right' }, 'Status', 'Reference', '']}>
+            <DataTable titleColumn={2} headers={[{ label: '#', mobileLabel: 'Payout' }, 'Created', 'Teacher', 'Method', { label: 'Classes', align: 'right' }, { label: 'Amount', align: 'right' }, 'Status', 'Reference', '']}>
               {payouts.map(p => (
                 <tr key={p.id}>
                   <td className="text-muted-foreground">{p.id}</td>

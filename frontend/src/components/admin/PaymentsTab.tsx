@@ -102,7 +102,7 @@ export default function PaymentsTab() {
         </div>
 
         {!payments ? <LoadingRow /> : payments.length === 0 ? <EmptyState>No payments found.</EmptyState> : (
-          <DataTable headers={['Date', 'Class', 'Parent → teacher', 'Provider', { label: 'Amount', align: 'right' }, { label: 'Fee', align: 'right' }, { label: 'Teacher', align: 'right' }, 'Status', '']}>
+          <DataTable titleColumn={1} headers={['Date', 'Class', 'Parent → teacher', 'Provider', { label: 'Amount', align: 'right' }, { label: 'Fee', align: 'right' }, { label: 'Teacher', align: 'right' }, 'Status', '']}>
             {payments.map(p => (
               <tr key={p.id} className={needsRefund(p) ? 'bg-destructive-soft/60' : ''}>
                 <td className="whitespace-nowrap">{format(new Date(p.payment_date || p.created_at), 'd MMM yyyy, HH:mm')}</td>

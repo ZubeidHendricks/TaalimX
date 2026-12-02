@@ -113,7 +113,7 @@ export default function ClassesTab() {
           ]} />
         </div>
         {!classes ? <LoadingRow /> : classes.length === 0 ? <EmptyState>No classes found.</EmptyState> : (
-          <DataTable headers={['When', 'Class', 'Teacher', 'Student / parent', { label: 'Price', align: 'right' }, 'Status', 'Payment', 'Attendance', 'Teacher earning', '']}>
+          <DataTable titleColumn={1} headers={['When', 'Class', 'Teacher', 'Student / parent', { label: 'Price', align: 'right' }, 'Status', 'Payment', 'Attendance', 'Teacher earning', '']}>
             {classes.map(c => {
               const awaitingCompletion = c.status === 'confirmed' && new Date(c.start_time) <= new Date()
               return (
