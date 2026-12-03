@@ -588,3 +588,9 @@ data class Series(
 
 @Serializable
 data class CancelSeriesResponse(val cancelledClasses: Int = 0)
+
+@Serializable
+data class DeletionCheck(val canDelete: Boolean, val reason: String? = null)
+
+@Serializable
+data class PasswordBody(val password: String)

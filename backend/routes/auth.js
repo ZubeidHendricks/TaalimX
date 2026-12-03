@@ -7,6 +7,7 @@ const activity = require('../services/activity');
 const rateLimit = require('express-rate-limit');
 const { auth } = require('../middleware/auth');
 const accounts = require('../services/accounts');
+const accountDeletion = require('../services/accountDeletion');
 const time = require('../services/time');
 
 const router = express.Router();
@@ -245,6 +246,36 @@ router.post('/change-password', auth, async (req, res) => {
   } catch (error) {
     console.error('Change password error:', error);
     res.status(500).json({ error: 'Failed to change password' });
+  }
+});
+
+// Delete your own account (personal details are erased; the password confirms it's really you)
+router.post('/delete-account', auth, async (req, res) => {
+  try {
+    const { password } = req.body || {};
+    if (!password) return res.status(400).json({ error: 'Enter your password to confirm' });
+
+    const userResult = await query('SELECT password_hash FROM users WHERE id = $1', [req.user.id]);
+    const valid = await bcrypt.compare(password, userResult.rows[0]?.password_hash || '');
+    if (!valid) return res.status(403).json({ error: 'That password isn’t right' });
+
+    await accountDeletion.deleteAccount(req.user);
+    res.json({ message: 'Your account has been deleted' });
+  } catch (error) {
+    if (error.status) return res.status(error.status).json({ error: error.message });
+    console.error('Delete account error:', error);
+    res.status(500).json({ error: 'Failed to delete account' });
+  }
+});
+
+// Whether the account can be deleted right now (so the apps can explain before asking for a password)
+router.get('/delete-account', auth, async (req, res) => {
+  try {
+    const reason = await accountDeletion.blocker(req.user);
+    res.json({ canDelete: !reason, reason });
+  } catch (error) {
+    console.error('Delete account check error:', error);
+    res.status(500).json({ error: 'Failed to check account' });
   }
 });
 

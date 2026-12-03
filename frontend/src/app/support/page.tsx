@@ -32,7 +32,7 @@ const FAQ = [
   },
   {
     q: 'How do I delete my account?',
-    a: `Email us from the address on your account and ask for it to be deleted. We remove your account and your children’s profiles within 30 days. Records we must keep for payments are kept only as long as the law requires.`,
+    a: `In the app, open Account and tap Delete account. On the website, go to Settings and choose Delete my account. Your personal details and your children’s profiles are removed straight away. Records of past payments are kept without your personal details, as the law requires. You can also email us and we’ll do it for you.`,
   },
 ]
 

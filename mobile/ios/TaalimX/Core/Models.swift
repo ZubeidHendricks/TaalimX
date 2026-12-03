@@ -575,3 +575,12 @@ struct PreferencesUpdate: Encodable {
 }
 
 struct EmailRequest: Encodable { let email: String }
+
+// MARK: - Account deletion
+
+struct DeletionCheck: Decodable {
+    let canDelete: Bool
+    let reason: String?
+}
+
+struct PasswordRequest: Encodable { let password: String }

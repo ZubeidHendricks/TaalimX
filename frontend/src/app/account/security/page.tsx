@@ -1,6 +1,7 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import axios from 'axios'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -67,7 +68,70 @@ function Security() {
           </form>
         </div>
       </section>
+      <DeleteAccount />
     </div>
+  )
+}
+
+function DeleteAccount() {
+  const { logout } = useAuth()
+  const { toast } = useToast()
+  const [check, setCheck] = useState<{ canDelete: boolean; reason: string | null } | null>(null)
+  const [open, setOpen] = useState(false)
+  const [password, setPassword] = useState('')
+  const [deleting, setDeleting] = useState(false)
+  const headers = () => ({ Authorization: `Bearer ${localStorage.getItem('token')}` })
+
+  useEffect(() => {
+    axios.get(`${process.env.NEXT_PUBLIC_API_URL}/api/auth/delete-account`, { headers: headers() })
+      .then(r => setCheck(r.data))
+      .catch(() => setCheck(null))
+  }, [])
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!password) return
+    setDeleting(true)
+    try {
+      await axios.post(`${process.env.NEXT_PUBLIC_API_URL}/api/auth/delete-account`, { password }, { headers: headers() })
+      toast({ title: 'Account deleted', description: 'Your account and personal details have been removed.' })
+      logout()
+    } catch (err) {
+      toast({ title: 'Not deleted', description: apiError(err, 'Could not delete your account'), variant: 'destructive' })
+      setDeleting(false)
+    }
+  }
+
+  return (
+    <section className="mt-8 rounded-2xl border border-destructive/30 bg-card p-6 shadow-card">
+      <h2 className="text-xl font-medium">Delete account</h2>
+      <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+        Removes your name, contact details, saved cards and any children&rsquo;s profiles, and you won&rsquo;t be able to
+        sign in again. Records of past classes and payments are kept without your personal details. This can&rsquo;t be undone.
+      </p>
+      {check && !check.canDelete ? (
+        <p className="mt-4 rounded-lg bg-warning-soft px-4 py-3 text-sm text-warning">{check.reason}</p>
+      ) : !open ? (
+        <Button variant="outline" className="mt-5 border-destructive/40 text-destructive hover:bg-destructive-soft hover:text-destructive"
+          onClick={() => setOpen(true)} disabled={!check}>
+          Delete my account
+        </Button>
+      ) : (
+        <form onSubmit={submit} className="mt-5 space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="delete-password">Enter your password to confirm</Label>
+            <PasswordInput id="delete-password" autoComplete="current-password" value={password}
+              onChange={e => setPassword(e.target.value)} required />
+          </div>
+          <div className="flex gap-2">
+            <Button type="submit" variant="destructive" disabled={deleting || !password}>
+              {deleting ? 'Deleting…' : 'Delete my account'}
+            </Button>
+            <Button type="button" variant="ghost" onClick={() => { setOpen(false); setPassword('') }} disabled={deleting}>Cancel</Button>
+          </div>
+        </form>
+      )}
+    </section>
   )
 }
 

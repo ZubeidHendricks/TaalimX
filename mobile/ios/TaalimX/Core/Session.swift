@@ -90,6 +90,18 @@ final class Session {
         return response.message ?? "If an account exists for that email, we sent a link to reset the password."
     }
 
+    /// Whether the account can be deleted now; `reason` explains why not.
+    func deletionCheck() async throws -> DeletionCheck {
+        try await api.get("/api/auth/delete-account")
+    }
+
+    /// Permanently deletes the account, then signs out.
+    func deleteAccount(password: String) async throws {
+        let _: MessageResponse = try await api.post("/api/auth/delete-account", body: PasswordRequest(password: password))
+        signOut()
+        signedOutMessage = "Your account has been deleted."
+    }
+
     private func store(_ response: AuthResponse) {
         signedOutMessage = nil
         Keychain.set(response.token, for: Self.tokenKey)

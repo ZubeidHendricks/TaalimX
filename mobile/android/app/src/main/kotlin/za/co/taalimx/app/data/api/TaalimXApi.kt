@@ -177,6 +177,12 @@ interface TaalimXApi {
     @POST("api/auth/resend-verification")
     suspend fun resendVerification(): JsonElement
 
+    @GET("api/auth/delete-account")
+    suspend fun deletionCheck(): za.co.taalimx.app.data.model.DeletionCheck
+
+    @POST("api/auth/delete-account")
+    suspend fun deleteAccount(@Body body: za.co.taalimx.app.data.model.PasswordBody): MessageResponse
+
     // Notifications
     @GET("api/notifications")
     suspend fun notifications(@Query("limit") limit: Int = 30, @Query("before") before: Int? = null): NotificationsPage

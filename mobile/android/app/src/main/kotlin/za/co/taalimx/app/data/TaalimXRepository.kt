@@ -74,6 +74,9 @@ class TaalimXRepository(private val api: TaalimXApi, private val tokens: TokenSt
     }
     suspend fun resendVerification() = apiCall { api.resendVerification() }
     suspend fun forgotPassword(email: String) = apiCall { api.forgotPassword(EmailBody(email.trim())) }
+    suspend fun deletionCheck() = apiCall { api.deletionCheck() }
+    suspend fun deleteAccount(password: String) =
+        apiCall { api.deleteAccount(za.co.taalimx.app.data.model.PasswordBody(password)) }.onSuccess { logout() }
 
     // ---- Notifications ----
     private val _unread = MutableStateFlow(0)

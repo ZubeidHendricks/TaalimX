@@ -727,6 +727,8 @@ fun AccountScreen(email: String, onLogout: () -> Unit, extra: @Composable () -> 
         extra()
         Spacer(Modifier.height(24.dp))
         OutlinedButton(onClick = onLogout, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Sign out") }
+        Spacer(Modifier.height(8.dp))
+        za.co.taalimx.app.ui.common.DeleteAccountButton()
     }
 }
 

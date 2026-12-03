@@ -78,6 +78,11 @@ struct ParentAccountView: View {
             Section {
                 Button("Sign out", role: .destructive) { session.signOut() }
             }
+            Section {
+                NavigationLink { DeleteAccountView() } label: {
+                    Text("Delete account").foregroundStyle(.red)
+                }
+            }
         }
         .navigationTitle("Account")
         .task { await load() }

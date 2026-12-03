@@ -73,8 +73,8 @@ const SECTIONS: Array<{ title: string; body: ReactNode }> = [
     title: 'How long we keep it',
     body: (
       <p>
-        We keep your information while your account is open. When you delete your account we remove your profile and your
-        children&rsquo;s profiles within 30 days. Payment records are kept for as long as tax and accounting law requires,
+        We keep your information while your account is open. When you delete your account we immediately remove your
+        personal details and your children&rsquo;s profiles. Payment records are kept for as long as tax and accounting law requires,
         then deleted.
       </p>
     ),
@@ -85,7 +85,7 @@ const SECTIONS: Array<{ title: string; body: ReactNode }> = [
       <ul>
         <li>You can see and change your details on your account page.</li>
         <li>You can ask us for a copy of your information, to correct it, or to delete it.</li>
-        <li>To delete your account, email us from the address on your account at <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.</li>
+        <li>You can delete your account at any time: in the app under Account → Delete account, or on the website under Settings. You can also email us at <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.</li>
       </ul>
     ),
   },
