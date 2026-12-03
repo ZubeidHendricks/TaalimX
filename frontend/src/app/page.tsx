@@ -232,6 +232,8 @@ export default function Home() {
             <Link href="/sign-up?role=teacher" className="hover:text-foreground">Teach on TaalimX</Link>
             <Link href="/download" className="hover:text-foreground">Get the app</Link>
             <Link href="/sign-in" className="hover:text-foreground">Sign in</Link>
+            <Link href="/support" className="hover:text-foreground">Help</Link>
+            <Link href="/privacy" className="hover:text-foreground">Privacy</Link>
           </nav>
         </div>
         <div className="container flex flex-col gap-4 border-t py-6 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
