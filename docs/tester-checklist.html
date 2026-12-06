@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TaalimX tester checklist</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, practical instructions for a friend testing the app
+   IDEA: a printed test script with tick boxes, like a pilot's checklist card
+   PICTURE: the checklist itself, with a live progress meter at the top
+   COLOUR and TYPE: white, ink #101418, warm yellow #ffd84a only behind the progress figure; Manrope
+   LAYOUT: one calm column, sections as numbered cards of tick rows */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#101418);--ink:light-dark(#101418,#eef1f4);--mute:light-dark(#56606b,#9aa5b1);--line:light-dark(#e3e7eb,#26303a);--card:light-dark(#f7f8f9,#161d24);--hi:#ffd84a;--ok:light-dark(#137a3f,#5fd38f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:760px;margin:0 auto;padding:clamp(24px,4vw,56px) max(5vw,16px)}
+h1{font-size:clamp(30px,6vw,44px);line-height:1.05;margin:0 0 10px;text-wrap:balance}
+.lede{color:var(--mute);margin:0 0 24px;max-width:60ch}
+.meter{display:flex;align-items:center;gap:16px;background:var(--hi);color:#101418;border-radius:14px;padding:16px 20px;margin-bottom:28px}
+.meter b{font-size:34px;line-height:1;white-space:nowrap}
+.bar{flex:1;height:10px;background:rgba(16,20,24,.15);border-radius:6px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:#101418;transition:width .3s}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+section{border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:18px}
+h2{font-size:20px;margin:0 0 4px}
+.who{color:var(--mute);font-size:14px;margin:0 0 10px}
+label{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line);cursor:pointer;min-height:44px}
+label:first-of-type{border-top:0}
+input[type=checkbox]{width:22px;height:22px;margin:2px 0 0;flex:none;accent-color:var(--ok)}
+input:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
+label:has(input:checked) span{color:var(--mute);text-decoration:line-through}
+.note{background:var(--card);border-radius:10px;padding:12px 14px;font-size:15px;margin-top:10px}
+a{color:inherit;font-weight:600}
+code{font-size:14px;overflow-wrap:anywhere}
+button{font:inherit;font-size:14px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button:focus-visible{outline:3px solid var(--hi)}
+</style></head><body><div class="wrap">
+<h1>Test the TaalimX app</h1>
+<p class="lede">Thanks for helping. Work through each section in order and tick things off as you go. Whenever something looks wrong, confusing or slow, take a screenshot and send it to me with a line saying what you tapped.</p>
+<div class="meter" aria-live="polite"><b id="pct">0%</b><div class="bar"><i id="fill"></i></div><span id="cnt"></span></div>
+<div id="list"></div>
+<section><h2>How to report a problem</h2>
+<p class="who">Send each one separately, so nothing gets lost.</p>
+<div class="note">1. Which phone you used (for example iPhone 15, or Samsung A54).<br>2. Which step from this list you were on.<br>3. What you expected and what actually happened.<br>4. A screenshot or screen recording.<br><br>Email: zubeidhendricks@gmail.com</div>
+</section>
+<p><button id="reset" type="button">Clear all ticks</button></p>
+</div>
+<script>{
+const S=[
+{h:'1. Install the app',w:'Pick the one for your phone.',i:[
+'iPhone: install TestFlight from the App Store, then open <a href="https://testflight.apple.com/join/Bnmwa6P8">testflight.apple.com/join/Bnmwa6P8</a> on the phone and tap Accept, then Install.',
+'Android: open <a href="https://taalimx.com/download/android">taalimx.com/download/android</a> on the phone, download the file and open it. If the phone asks, allow installs from your browser.',
+'Open the app. It should show the TaalimX sign-in screen.'],n:'On iPhone, make sure TestFlight shows build 4 or later. Older builds don’t have every feature.'},
+{h:'2. Sign up as a parent',w:'Use a real email address you can open.',i:[
+'Tap Sign up, choose Parent, and fill in your details.',
+'Open the confirmation email and tap the link, then go back to the app.',
+'Sign out, then sign in again with the same email and password.',
+'Try Forgot password, and check that the reset email arrives.']},
+{h:'3. Add a child',w:'',i:[
+'Add a child with a name, date of birth and grade.',
+'Edit the child’s details and check they save.']},
+{h:'4. Find a teacher and book',w:'',i:[
+'Browse the teachers. Open one and read the profile.',
+'Pick a time and start a booking for your child.',
+'Go as far as the payment screen. Only pay if I’ve told you to.',
+'If you did book, check the class shows in your list of classes with the right date and time in your time zone.']},
+{h:'5. Join an online class',w:'Only if you have a booked class.',i:[
+'A few minutes before the start time, open the class and tap Join.',
+'Allow the camera and microphone when asked.',
+'Check you can see and hear the teacher, and they can see and hear you.',
+'Leave the class and check the app goes back to normal.']},
+{h:'6. Sign up as a teacher',w:'Use a different email from your parent account.',i:[
+'Sign up and choose Teacher.',
+'Go through the onboarding steps, including uploading documents. A photo of any page is fine for testing.',
+'Check the app says your application is being reviewed.']},
+{h:'7. Account settings',w:'',i:[
+'Open the Account tab and check your details are right.',
+'Change your password, sign out, and sign in with the new one.',
+'Lock the phone for a few minutes, come back, and check you’re still signed in.']},
+{h:'8. Delete the account (do this last)',w:'This can’t be undone, so only do it on a test account.',i:[
+'Go to Account, then Delete account.',
+'Type a wrong password first. It should say the password isn’t right, and you should stay signed in.',
+'Type the right password and confirm. The app should go back to the sign-in screen.',
+'Try to sign in with that email again. It should not work.']},
+{h:'9. General feel',w:'',i:[
+'Turn on dark mode on your phone and look through the app.',
+'Make the text size bigger in your phone settings and check nothing is cut off.',
+'Turn off Wi-Fi and mobile data, open the app, and check it shows a sensible message.']}
+];
+const K='taalimx-tester-v1';let done={};try{done=JSON.parse(localStorage.getItem(K)||'{}')}catch(e){}
+const list=document.getElementById('list');
+list.innerHTML=S.map((s,a)=>`<section><h2>${s.h}</h2>${s.w?`<p class="who">${s.w}</p>`:''}${s.i.map((t,b)=>`<label><input type="checkbox" id="c${a}-${b}" ${done[`c${a}-${b}`]?'checked':''}><span>${t}</span></label>`).join('')}${s.n?`<div class="note">${s.n}</div>`:''}</section>`).join('');
+const total=S.reduce((n,s)=>n+s.i.length,0);
+const upd=()=>{const n=list.querySelectorAll('input:checked').length;const p=Math.round(n/total*100);document.getElementById('pct').textContent=p+'%';document.getElementById('fill').style.width=p+'%';document.getElementById('cnt').textContent=n+' of '+total};
+list.addEventListener('change',e=>{if(e.target.type!=='checkbox')return;done[e.target.id]=e.target.checked;try{localStorage.setItem(K,JSON.stringify(done))}catch(x){}upd()});
+document.getElementById('reset').addEventListener('click',()=>{done={};try{localStorage.removeItem(K)}catch(x){}list.querySelectorAll('input').forEach(c=>c.checked=false);upd()});
+upd();
+}</script></body></html>
